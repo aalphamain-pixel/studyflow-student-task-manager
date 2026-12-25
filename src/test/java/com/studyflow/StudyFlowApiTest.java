@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -316,6 +317,235 @@ class StudyFlowApiTest {
                 .get("suggestions");
         assertThat(suggestions.size()).isGreaterThanOrEqualTo(3);
         assertThat(suggestions.toString()).contains("overdue");
+    }
+
+    private JsonNode registerWithRole(String email, String role) throws Exception {
+        MvcResult result = mvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Portal User","email":"%s","password":"password123","role":"%s"}
+                                """.formatted(email, role)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.student.role").value(role))
+                .andReturn();
+        return json.readTree(result.getResponse().getContentAsString());
+    }
+
+    @Test
+    void studentMarksCgpaAndDocuments() throws Exception {
+        String auth = "Bearer " + register(uniqueEmail()).get("token").asText();
+
+        // Default role is STUDENT
+        mvc.perform(get("/api/auth/me").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("STUDENT"));
+
+        // 92/100 (10 pts, 4 credits) + 74/100 (8 pts, 3 credits) sem 1
+        // GPA = (40 + 24) / 7 = 9.14
+        mvc.perform(post("/api/student/marks").header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"subjectName":"DBMS","semester":1,"internalMarks":18,
+                                 "marksObtained":92,"totalMarks":100,"credits":4}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.gradePoints").value(10));
+        MvcResult second = mvc.perform(post("/api/student/marks").header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"subjectName":"Maths","semester":1,
+                                 "marksObtained":74,"totalMarks":100,"credits":3}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long markId = json.readTree(second.getResponse().getContentAsString()).get("id").asLong();
+
+        mvc.perform(get("/api/student/marks").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.marks.length()").value(2))
+                .andExpect(jsonPath("$.semesterGpas[0].gpa").value(9.14))
+                .andExpect(jsonPath("$.cgpa").value(9.14));
+
+        // Marks obtained cannot exceed total
+        mvc.perform(post("/api/student/marks").header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"subjectName":"Bad","semester":1,
+                                 "marksObtained":120,"totalMarks":100,"credits":3}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        // Another student cannot touch these marks
+        String otherAuth = "Bearer " + register(uniqueEmail()).get("token").asText();
+        mvc.perform(delete("/api/student/marks/" + markId).header("Authorization", otherAuth))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/student/marks").header("Authorization", otherAuth))
+                .andExpect(jsonPath("$.marks.length()").value(0));
+
+        // Document upload / list / download / delete
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "marksheet.png", "image/png", new byte[]{1, 2, 3, 4});
+        MvcResult uploaded = mvc.perform(multipart("/api/student/documents")
+                        .file(file).param("name", "Semester 1 marksheet")
+                        .header("Authorization", auth))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Semester 1 marksheet"))
+                .andReturn();
+        long docId = json.readTree(uploaded.getResponse().getContentAsString()).get("id").asLong();
+
+        mvc.perform(get("/api/student/documents").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/student/documents/" + docId + "/download")
+                        .header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG));
+        // Owner only
+        mvc.perform(get("/api/student/documents/" + docId + "/download")
+                        .header("Authorization", otherAuth))
+                .andExpect(status().isNotFound());
+
+        // Wrong file type rejected
+        MockMultipartFile bad = new MockMultipartFile(
+                "file", "notes.txt", "text/plain", "hello".getBytes());
+        mvc.perform(multipart("/api/student/documents").file(bad)
+                        .header("Authorization", auth))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(delete("/api/student/documents/" + docId).header("Authorization", auth))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/student/documents").header("Authorization", auth))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void teacherRosterAttendanceAssignmentsAndOverview() throws Exception {
+        String studentEmail = uniqueEmail();
+        String studentAuth = "Bearer " + register(studentEmail).get("token").asText();
+        String teacherAuth = "Bearer " + registerWithRole(uniqueEmail(), "TEACHER")
+                .get("token").asText();
+
+        // Students cannot use teacher endpoints
+        mvc.perform(get("/api/teacher/roster").header("Authorization", studentAuth))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/teacher/roster").header("Authorization", studentAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Nope\"}"))
+                .andExpect(status().isForbidden());
+
+        // Roster: one linked student (by email) + one unlinked
+        MvcResult rosterResult = mvc.perform(post("/api/teacher/roster")
+                        .header("Authorization", teacherAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Linked Student","rollNo":"21CS001","className":"CSE-A",
+                                 "email":"%s"}
+                                """.formatted(studentEmail)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long linkedId = json.readTree(rosterResult.getResponse().getContentAsString())
+                .get("id").asLong();
+        MvcResult roster2 = mvc.perform(post("/api/teacher/roster")
+                        .header("Authorization", teacherAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Other Student\",\"rollNo\":\"21CS002\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long otherId = json.readTree(roster2.getResponse().getContentAsString()).get("id").asLong();
+
+        // Attendance: linked present, other absent, on two days
+        for (String day : new String[]{"2026-12-20", "2026-12-21"}) {
+            mvc.perform(post("/api/teacher/attendance").header("Authorization", teacherAuth)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"date":"%s","entries":[
+                                      {"rosterStudentId":%d,"present":true},
+                                      {"rosterStudentId":%d,"present":false}]}
+                                    """.formatted(day, linkedId, otherId)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.entries.length()").value(2));
+        }
+        mvc.perform(get("/api/teacher/attendance/summary").header("Authorization", teacherAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.rosterStudentId == " + linkedId + ")].percent").value(100.0))
+                .andExpect(jsonPath("$[?(@.rosterStudentId == " + otherId + ")].percent").value(0.0));
+
+        // Linked student sees own attendance
+        mvc.perform(get("/api/student/attendance").header("Authorization", studentAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.linked").value(true))
+                .andExpect(jsonPath("$.percent").value(100.0))
+                .andExpect(jsonPath("$.totalDays").value(2));
+
+        // Assignment + submissions
+        MvcResult assignmentResult = mvc.perform(post("/api/teacher/assignments")
+                        .header("Authorization", teacherAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"DBMS Assignment 1","subject":"DBMS",
+                                 "dueDate":"2026-12-30","maxMarks":10}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long assignmentId = json.readTree(assignmentResult.getResponse().getContentAsString())
+                .get("id").asLong();
+
+        mvc.perform(put("/api/teacher/assignments/" + assignmentId + "/submissions")
+                        .header("Authorization", teacherAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"entries":[
+                                  {"rosterStudentId":%d,"completed":true,"marksObtained":9},
+                                  {"rosterStudentId":%d,"completed":false}]}
+                                """.formatted(linkedId, otherId)))
+                .andExpect(status().isOk());
+
+        // Marks above max are rejected
+        mvc.perform(put("/api/teacher/assignments/" + assignmentId + "/submissions")
+                        .header("Authorization", teacherAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"entries":[{"rosterStudentId":%d,"completed":true,"marksObtained":99}]}
+                                """.formatted(linkedId)))
+                .andExpect(status().isBadRequest());
+
+        // Linked student sees the assignment as completed with marks
+        mvc.perform(get("/api/student/assignments").header("Authorization", studentAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].completed").value(true))
+                .andExpect(jsonPath("$[0].marksObtained").value(9.0));
+
+        // Teacher marks entry + overview (topper + low attendance)
+        mvc.perform(post("/api/teacher/marks").header("Authorization", teacherAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rosterStudentId":%d,"subjectName":"DBMS","semester":5,
+                                 "internalMarks":19,"marksObtained":95,"totalMarks":100,"credits":4}
+                                """.formatted(linkedId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rosterStudentName").value("Linked Student"));
+
+        mvc.perform(get("/api/teacher/overview").header("Authorization", teacherAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalStudents").value(2))
+                .andExpect(jsonPath("$.lowAttendance.length()").value(1))
+                .andExpect(jsonPath("$.toppers[0].studentName").value("Linked Student"))
+                .andExpect(jsonPath("$.pendingAssignments").value(1));
+
+        // Another teacher cannot see or delete this roster student
+        String teacher2Auth = "Bearer " + registerWithRole(uniqueEmail(), "TEACHER")
+                .get("token").asText();
+        mvc.perform(get("/api/teacher/roster").header("Authorization", teacher2Auth))
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(delete("/api/teacher/roster/" + linkedId).header("Authorization", teacher2Auth))
+                .andExpect(status().isNotFound());
+
+        // Deleting a roster student also removes their records
+        mvc.perform(delete("/api/teacher/roster/" + otherId).header("Authorization", teacherAuth))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/teacher/roster").header("Authorization", teacherAuth))
+                .andExpect(jsonPath("$.length()").value(1));
     }
 
     private long createTask(String auth, String title, String dueDate,

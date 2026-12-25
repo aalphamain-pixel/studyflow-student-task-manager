@@ -47,8 +47,10 @@ public class AuthService {
         if (students.existsByEmailIgnoreCase(email)) {
             throw new ApiExceptions.Conflict("An account with this email already exists. Please log in.");
         }
-        Student student = students.save(new Student(
-                request.name().trim(), email, passwordEncoder.encode(request.password())));
+        Student newStudent = new Student(
+                request.name().trim(), email, passwordEncoder.encode(request.password()));
+        newStudent.setRole(request.role()); // null -> STUDENT (default)
+        Student student = students.save(newStudent);
 
         for (String[] subject : DEFAULT_SUBJECTS) {
             subjects.save(new Subject(subject[0], subject[1], student));

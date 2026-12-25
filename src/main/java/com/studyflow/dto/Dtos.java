@@ -25,7 +25,8 @@ public final class Dtos {
             @NotBlank(message = "Please enter your name") @Size(max = 100) String name,
             @NotBlank(message = "Please enter your email") @Email(message = "Please enter a valid email") String email,
             @NotBlank(message = "Please choose a password")
-            @Size(min = 8, max = 100, message = "Password must be at least 8 characters") String password) {
+            @Size(min = 8, max = 100, message = "Password must be at least 8 characters") String password,
+            Student.Role role) {
     }
 
     public record LoginRequest(
@@ -33,9 +34,9 @@ public final class Dtos {
             @NotBlank(message = "Please enter your password") String password) {
     }
 
-    public record StudentDto(Long id, String name, String email) {
+    public record StudentDto(Long id, String name, String email, Student.Role role) {
         public static StudentDto from(Student s) {
-            return new StudentDto(s.getId(), s.getName(), s.getEmail());
+            return new StudentDto(s.getId(), s.getName(), s.getEmail(), s.getRole());
         }
     }
 
@@ -133,5 +134,113 @@ public final class Dtos {
     }
 
     public record AiSuggestionsResponse(List<String> suggestions, boolean aiPowered) {
+    }
+
+    /* ---------------- Student + Teacher portal ---------------- */
+
+    public record MarkRequest(
+            @NotBlank(message = "Please enter the subject name") @Size(max = 100) String subjectName,
+            @Min(value = 1, message = "Semester must be 1 or more")
+            @Max(value = 12, message = "Semester cannot be more than 12") int semester,
+            @DecimalMin(value = "0", message = "Internal marks cannot be negative") Double internalMarks,
+            @DecimalMin(value = "0", message = "Marks cannot be negative") double marksObtained,
+            @DecimalMin(value = "1", message = "Total marks must be at least 1") double totalMarks,
+            @DecimalMin(value = "0.5", message = "Credits must be at least 0.5")
+            @DecimalMax(value = "10", message = "Credits cannot be more than 10") double credits,
+            Long rosterStudentId) {
+    }
+
+    public record MarkDto(Long id, String subjectName, int semester, Double internalMarks,
+                          double marksObtained, double totalMarks, double credits,
+                          double percentage, int gradePoints,
+                          Long rosterStudentId, String rosterStudentName) {
+        public static MarkDto from(com.studyflow.model.MarkRecord m) {
+            return new MarkDto(m.getId(), m.getSubjectName(), m.getSemester(), m.getInternalMarks(),
+                    m.getMarksObtained(), m.getTotalMarks(), m.getCredits(),
+                    Math.round(m.percentage() * 10) / 10.0, m.gradePoints(),
+                    m.getRosterStudent() == null ? null : m.getRosterStudent().getId(),
+                    m.getRosterStudent() == null ? null : m.getRosterStudent().getName());
+        }
+    }
+
+    public record SemesterGpa(int semester, double gpa, double totalCredits) {
+    }
+
+    public record MarksSummary(List<MarkDto> marks, List<SemesterGpa> semesterGpas, double cgpa) {
+    }
+
+    public record DocumentDto(Long id, String name, String contentType, long sizeBytes, Instant createdAt) {
+    }
+
+    public record RosterRequest(
+            @NotBlank(message = "Please enter the student name") @Size(max = 100) String name,
+            @Size(max = 40) String rollNo,
+            @Size(max = 60) String className,
+            @Email(message = "Please enter a valid student email") @Size(max = 190) String email) {
+    }
+
+    public record RosterDto(Long id, String name, String rollNo, String className, String email) {
+        public static RosterDto from(com.studyflow.model.RosterStudent r) {
+            return new RosterDto(r.getId(), r.getName(), r.getRollNo(), r.getClassName(), r.getEmail());
+        }
+    }
+
+    public record AttendanceEntry(@NotNull Long rosterStudentId, boolean present) {
+    }
+
+    public record AttendanceRequest(
+            @NotNull(message = "Please choose a date") LocalDate date,
+            @NotEmpty(message = "No students to mark") List<@jakarta.validation.Valid AttendanceEntry> entries) {
+    }
+
+    public record AttendanceDayDto(LocalDate date, List<AttendanceEntry> entries) {
+    }
+
+    public record AttendanceSummaryDto(Long rosterStudentId, String studentName, String rollNo,
+                                       long presentDays, long totalDays, double percent) {
+    }
+
+    public record MyAttendanceDto(boolean linked, long presentDays, long totalDays, double percent,
+                                  List<MyAttendanceDay> recentDays) {
+    }
+
+    public record MyAttendanceDay(LocalDate date, boolean present, String teacherName) {
+    }
+
+    public record AssignmentRequest(
+            @NotBlank(message = "Please enter the assignment title") @Size(max = 150) String title,
+            @Size(max = 100) String subject,
+            LocalDate dueDate,
+            @DecimalMin(value = "1", message = "Max marks must be at least 1") double maxMarks) {
+    }
+
+    public record AssignmentDto(Long id, String title, String subject, LocalDate dueDate,
+                                double maxMarks, long completedCount, long totalStudents) {
+    }
+
+    public record SubmissionEntry(@NotNull Long rosterStudentId, boolean completed,
+                                  @DecimalMin(value = "0", message = "Marks cannot be negative") Double marksObtained) {
+    }
+
+    public record SubmissionsRequest(
+            @NotEmpty(message = "No students to update") List<@jakarta.validation.Valid SubmissionEntry> entries) {
+    }
+
+    public record SubmissionDto(Long rosterStudentId, String studentName, String rollNo,
+                                boolean completed, Double marksObtained) {
+    }
+
+    public record MyAssignmentDto(Long assignmentId, String title, String subject, LocalDate dueDate,
+                                  double maxMarks, boolean completed, Double marksObtained,
+                                  String teacherName) {
+    }
+
+    public record TopperDto(Long rosterStudentId, String studentName, double averagePercent, long subjects) {
+    }
+
+    public record TeacherOverviewDto(long totalStudents, double averageAttendancePercent,
+                                     List<AttendanceSummaryDto> lowAttendance,
+                                     List<TopperDto> toppers,
+                                     long pendingAssignments, long totalAssignments) {
     }
 }

@@ -24,6 +24,10 @@ public final class ApiExceptions {
         public BadRequest(String message) { super(message); }
     }
 
+    public static class Forbidden extends RuntimeException {
+        public Forbidden(String message) { super(message); }
+    }
+
     public static class Conflict extends RuntimeException {
         public Conflict(String message) { super(message); }
     }
@@ -41,6 +45,11 @@ public final class ApiExceptions {
             return body(HttpStatus.BAD_REQUEST, e.getMessage());
         }
 
+        @ExceptionHandler(Forbidden.class)
+        ResponseEntity<Map<String, String>> forbidden(Forbidden e) {
+            return body(HttpStatus.FORBIDDEN, e.getMessage());
+        }
+
         @ExceptionHandler(Conflict.class)
         ResponseEntity<Map<String, String>> conflict(Conflict e) {
             return body(HttpStatus.CONFLICT, e.getMessage());
@@ -52,6 +61,12 @@ public final class ApiExceptions {
             String message = first != null && first.getDefaultMessage() != null
                     ? first.getDefaultMessage() : "Please check the form and try again.";
             return body(HttpStatus.BAD_REQUEST, message);
+        }
+
+        @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+        ResponseEntity<Map<String, String>> tooLarge(
+                org.springframework.web.multipart.MaxUploadSizeExceededException e) {
+            return body(HttpStatus.BAD_REQUEST, "File is too large. Please upload a file under 2 MB.");
         }
 
         @ExceptionHandler(Exception.class)

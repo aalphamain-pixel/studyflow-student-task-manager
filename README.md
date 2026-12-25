@@ -64,7 +64,9 @@ and a progress API were added.
 | Search & filters | Text search, status (pending/completed/overdue/today), subject, priority, 4 sort orders |
 | Calendar | Monthly view, deadlines on days, click a day, add a task for that day |
 | Progress | Completion ring, last-7-days chart, subject-wise progress, priority breakdown, insights |
-| Account | Register, login, logout, BCrypt hashing, per-student data isolation |
+| Account | Register (choose Student or Teacher role), login, logout, BCrypt hashing, per-account data isolation |
+| 🎓 Student tab | Enter subject marks with automatic semester GPA + CGPA, save marksheet/document copies (image/PDF upload), view my attendance % and my assignments from my teacher |
+| 👩‍🏫 Teacher tab | Class roster, take daily attendance with % per student, create assignments and mark completion + marks, enter student marks, class overview (low attendance, toppers, pending assignments) |
 | AI Assistant | Ask study doubts, AI study-plan maker and smart suggestions based on your real tasks (Groq API). Optional: set a free `AI_API_KEY` from [console.groq.com](https://console.groq.com); without a key, study plan + suggestions still work with smart rules |
 | Extras | Dark mode, mobile responsive, form validation, toast notifications, loading spinner, export/import JSON backup, sample tasks |
 
@@ -147,7 +149,7 @@ See [`src/main/resources/application.properties`](src/main/resources/application
 
 ## Database
 
-Tables: `students`, `subjects`, `tasks`, `activity_logs` — with primary
+Tables: `students` (with `role`), `subjects`, `tasks`, `activity_logs`, `roster_students`, `mark_records`, `student_documents`, `attendance_records`, `class_assignments`, `assignment_submissions` — with primary
 keys, foreign keys (cascade delete), unique constraints
 (student email; subject name per student), check constraints
 (priority/status) and indexes for the common queries.
@@ -164,6 +166,9 @@ Relationships:
 students 1 ─── * subjects
 students 1 ─── * tasks * ─── 1 subjects
 students 1 ─── * activity_logs
+students (teacher) 1 ─── * roster_students 1 ─── * attendance_records / assignment_submissions / mark_records
+students (teacher) 1 ─── * class_assignments 1 ─── * assignment_submissions
+students 1 ─── * mark_records (self-marks) and student_documents (marksheet copies)
 ```
 
 ---
@@ -187,6 +192,14 @@ All endpoints except register/login/health need
 | PATCH | `/api/tasks/{id}/toggle` | Complete / reopen task |
 | DELETE | `/api/tasks/{id}` | Delete task |
 | GET | `/api/dashboard` | Stats, upcoming, activity, progress, last 7 days |
+| GET/POST/PUT/DELETE | `/api/student/marks` | My marks + semester GPA/CGPA summary |
+| GET/POST/DELETE | `/api/student/documents` (+ `/{id}/download`) | My marksheet/document vault (image/PDF, max 2 MB) |
+| GET | `/api/student/attendance`, `/api/student/assignments` | My attendance % and assignments (linked by teacher roster email) |
+| GET | `/api/teacher/overview` | Class overview: average attendance, low attendance, toppers, pending assignments |
+| GET/POST/PUT/DELETE | `/api/teacher/roster` | Class student list |
+| GET/POST | `/api/teacher/attendance` (+ `/summary`) | Take attendance by date, % per student |
+| GET/POST/PUT/DELETE | `/api/teacher/assignments` (+ `/{id}/submissions`) | Assignments, completion and marks |
+| GET/POST/PUT/DELETE | `/api/teacher/marks` | Enter marks per class student |
 | GET | `/actuator/health` | Health check for hosting platforms |
 
 Errors are friendly JSON: `{ "error": "Please enter a task title." }`

@@ -31,6 +31,12 @@
         <label id="authNameRow" hidden>Your name
           <input id="authName" type="text" maxlength="100" autocomplete="name" placeholder="e.g. Alphamain" />
         </label>
+        <label id="authRoleRow" hidden>I am a
+          <select id="authRole">
+            <option value="STUDENT" selected>🎓 Student</option>
+            <option value="TEACHER">👩‍🏫 Teacher</option>
+          </select>
+        </label>
         <label>Email
           <input id="authEmail" type="email" maxlength="190" autocomplete="email" placeholder="you@college.edu" required />
         </label>
@@ -68,6 +74,8 @@
         <button class="nav-item" type="button" data-view="calendar"><span aria-hidden="true">▤</span> Calendar</button>
         <button class="nav-item" type="button" data-view="progress"><span aria-hidden="true">◔</span> Progress</button>
         <button class="nav-item" type="button" data-view="ai"><span aria-hidden="true">🤖</span> AI Assistant</button>
+        <button class="nav-item" type="button" data-view="student" id="navStudent" hidden><span aria-hidden="true">🎓</span> Student</button>
+        <button class="nav-item" type="button" data-view="teacher" id="navTeacher" hidden><span aria-hidden="true">👩‍🏫</span> Teacher</button>
       </nav>
 
       <div class="user-chip">
@@ -315,6 +323,207 @@
             <div id="aiTips" class="insights" hidden></div>
           </article>
         </div>
+      </section>
+
+      <!-- ===== STUDENT VIEW ===== -->
+      <section class="view" id="view-student" aria-label="Student">
+        <div class="stats-grid" id="studentStats"></div>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>📊 My marks &amp; CGPA</h2>
+            <span class="badge" id="cgpaBadge">CGPA —</span>
+          </div>
+          <p class="muted">Add your subject marks. Semester GPA and CGPA are calculated automatically
+            (90%+ = 10 points, 80%+ = 9, 70%+ = 8, 60%+ = 7, 50%+ = 6, 40%+ = 5), weighted by credits.</p>
+          <form id="markForm" class="portal-form">
+            <input type="hidden" id="markId" />
+            <label>Subject
+              <input id="markSubject" type="text" maxlength="100" placeholder="e.g. DBMS" required />
+            </label>
+            <label>Semester
+              <input id="markSemester" type="number" min="1" max="12" value="1" required />
+            </label>
+            <label>Internal marks
+              <input id="markInternal" type="number" min="0" step="0.5" placeholder="Optional" />
+            </label>
+            <label>Marks obtained *
+              <input id="markObtained" type="number" min="0" step="0.5" required />
+            </label>
+            <label>Total marks *
+              <input id="markTotal" type="number" min="1" step="0.5" value="100" required />
+            </label>
+            <label>Credits *
+              <input id="markCredits" type="number" min="0.5" max="10" step="0.5" value="3" required />
+            </label>
+            <div class="portal-form-actions">
+              <button class="btn btn-primary" id="saveMarkBtn" type="submit">Add marks</button>
+              <button class="btn btn-ghost" id="cancelMarkEdit" type="button" hidden>Cancel edit</button>
+            </div>
+          </form>
+          <p class="form-error" id="markError" role="alert"></p>
+          <div id="semesterGpas" class="chips"></div>
+          <div class="table-wrap"><table class="portal-table" id="marksTable"></table></div>
+        </article>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head"><h2>🗂️ My documents</h2></div>
+            <p class="muted">Save marksheet copies, ID card, certificates and other important documents.
+              Image (PNG/JPG/WebP) or PDF, maximum 2 MB.</p>
+            <form id="docForm" class="portal-form">
+              <label>Document name
+                <input id="docName" type="text" maxlength="150" placeholder="e.g. Semester 4 marksheet" />
+              </label>
+              <label>File *
+                <input id="docFile" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" required />
+              </label>
+              <div class="portal-form-actions">
+                <button class="btn btn-primary" id="uploadDocBtn" type="submit">Upload document</button>
+              </div>
+            </form>
+            <p class="form-error" id="docError" role="alert"></p>
+            <div id="docList" class="mini-list"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><h2>✅ My attendance</h2><span class="badge" id="myAttendanceBadge">—</span></div>
+            <div id="myAttendanceBox"></div>
+            <div class="card-head" style="margin-top:1.2rem"><h2>📝 My assignments</h2></div>
+            <div id="myAssignmentsBox" class="mini-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ===== TEACHER VIEW ===== -->
+      <section class="view" id="view-teacher" aria-label="Teacher">
+        <div class="stats-grid" id="teacherStats"></div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head"><h2>⚠️ Low attendance (&lt; 75%)</h2></div>
+            <div id="lowAttendanceBox" class="mini-list"></div>
+          </article>
+          <article class="card">
+            <div class="card-head"><h2>🏆 Class toppers</h2></div>
+            <div id="toppersBox" class="mini-list"></div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head"><h2>👥 Class students</h2></div>
+          <p class="muted">Add your class students. If you add the student's StudyFlow email,
+            the student can see their own attendance and assignments in their Student tab.</p>
+          <form id="rosterForm" class="portal-form">
+            <input type="hidden" id="rosterId" />
+            <label>Student name *
+              <input id="rosterName" type="text" maxlength="100" required />
+            </label>
+            <label>Roll no
+              <input id="rosterRoll" type="text" maxlength="40" placeholder="e.g. 21CS045" />
+            </label>
+            <label>Class
+              <input id="rosterClass" type="text" maxlength="60" placeholder="e.g. CSE-A" />
+            </label>
+            <label>Student email (optional)
+              <input id="rosterEmail" type="email" maxlength="190" placeholder="student@college.edu" />
+            </label>
+            <div class="portal-form-actions">
+              <button class="btn btn-primary" id="saveRosterBtn" type="submit">Add student</button>
+              <button class="btn btn-ghost" id="cancelRosterEdit" type="button" hidden>Cancel edit</button>
+            </div>
+          </form>
+          <p class="form-error" id="rosterError" role="alert"></p>
+          <div class="table-wrap"><table class="portal-table" id="rosterTable"></table></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><h2>✅ Take attendance</h2></div>
+          <form id="attendanceForm">
+            <div class="portal-form">
+              <label>Date
+                <input id="attendanceDate" type="date" required />
+              </label>
+              <div class="portal-form-actions">
+                <button class="btn btn-ghost" id="loadAttendanceBtn" type="button">Load this date</button>
+                <button class="btn btn-primary" type="submit">Save attendance</button>
+              </div>
+            </div>
+            <p class="form-error" id="attendanceError" role="alert"></p>
+            <div id="attendanceList" class="mini-list"></div>
+          </form>
+          <div class="card-head" style="margin-top:1.2rem"><h2>Attendance % per student</h2></div>
+          <div class="table-wrap"><table class="portal-table" id="attendanceSummaryTable"></table></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><h2>📝 Assignments</h2></div>
+          <form id="assignmentForm" class="portal-form">
+            <input type="hidden" id="assignmentId" />
+            <label>Title *
+              <input id="assignmentTitle" type="text" maxlength="150" placeholder="e.g. DBMS Assignment 1" required />
+            </label>
+            <label>Subject
+              <input id="assignmentSubject" type="text" maxlength="100" placeholder="e.g. DBMS" />
+            </label>
+            <label>Due date
+              <input id="assignmentDue" type="date" />
+            </label>
+            <label>Max marks *
+              <input id="assignmentMax" type="number" min="1" step="0.5" value="10" required />
+            </label>
+            <div class="portal-form-actions">
+              <button class="btn btn-primary" id="saveAssignmentBtn" type="submit">Add assignment</button>
+              <button class="btn btn-ghost" id="cancelAssignmentEdit" type="button" hidden>Cancel edit</button>
+            </div>
+          </form>
+          <p class="form-error" id="assignmentError" role="alert"></p>
+          <div id="assignmentList" class="mini-list"></div>
+          <div id="submissionBox" hidden>
+            <div class="card-head" style="margin-top:1.2rem"><h2 id="submissionTitle">Submissions</h2></div>
+            <form id="submissionForm">
+              <div id="submissionList" class="mini-list"></div>
+              <p class="form-error" id="submissionError" role="alert"></p>
+              <div class="portal-form-actions">
+                <button class="btn btn-primary" type="submit">Save submissions</button>
+              </div>
+            </form>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><h2>📊 Enter student marks</h2></div>
+          <form id="teacherMarkForm" class="portal-form">
+            <input type="hidden" id="teacherMarkId" />
+            <label>Student *
+              <select id="teacherMarkStudent" required></select>
+            </label>
+            <label>Subject *
+              <input id="teacherMarkSubject" type="text" maxlength="100" placeholder="e.g. DBMS" required />
+            </label>
+            <label>Semester *
+              <input id="teacherMarkSemester" type="number" min="1" max="12" value="1" required />
+            </label>
+            <label>Internal marks
+              <input id="teacherMarkInternal" type="number" min="0" step="0.5" placeholder="Optional" />
+            </label>
+            <label>Marks obtained *
+              <input id="teacherMarkObtained" type="number" min="0" step="0.5" required />
+            </label>
+            <label>Total marks *
+              <input id="teacherMarkTotal" type="number" min="1" step="0.5" value="100" required />
+            </label>
+            <label>Credits *
+              <input id="teacherMarkCredits" type="number" min="0.5" max="10" step="0.5" value="3" required />
+            </label>
+            <div class="portal-form-actions">
+              <button class="btn btn-primary" id="saveTeacherMarkBtn" type="submit">Add marks</button>
+              <button class="btn btn-ghost" id="cancelTeacherMarkEdit" type="button" hidden>Cancel edit</button>
+            </div>
+          </form>
+          <p class="form-error" id="teacherMarkError" role="alert"></p>
+          <div class="table-wrap"><table class="portal-table" id="teacherMarksTable"></table></div>
+        </article>
       </section>
     </main>
   </div>

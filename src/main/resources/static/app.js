@@ -78,7 +78,11 @@ const state = {
   filters: { search: '', status: 'all', subjectId: 'all', priority: 'all', sort: 'due' },
   calendarCursor: (() => { const d = new Date(); return { year: d.getFullYear(), month: d.getMonth() }; })(),
   selectedDate: todayStr(),
-  confirmAction: null
+  confirmAction: null,
+  portal: { marks: null, documents: [], myAttendance: null, myAssignments: [],
+            overview: null, roster: [], attendanceSummary: [], assignments: [],
+            teacherMarks: [], attendanceDate: null, attendanceEntries: {},
+            openAssignmentId: null }
 };
 
 let loadingCount = 0;
@@ -140,7 +144,7 @@ async function loadVisibleTasks() {
 
 /* ================= Rendering ================= */
 
-const VIEW_TITLES = { dashboard: 'Dashboard', tasks: 'All tasks', calendar: 'Calendar', progress: 'Progress', ai: 'AI Assistant' };
+const VIEW_TITLES = { dashboard: 'Dashboard', tasks: 'All tasks', calendar: 'Calendar', progress: 'Progress', ai: 'AI Assistant', student: '🎓 Student', teacher: '👩‍🏫 Teacher' };
 
 function priorityPill(task) {
   const label = task.priority[0] + task.priority.slice(1).toLowerCase();
@@ -174,6 +178,9 @@ function renderChrome(today) {
     $('userEmail').textContent = state.student.email;
     $('userAvatar').textContent = state.student.name.trim().charAt(0).toUpperCase() || 'S';
   }
+  const role = (state.student && state.student.role) || 'STUDENT';
+  $('navStudent').hidden = role !== 'STUDENT';
+  $('navTeacher').hidden = role !== 'TEACHER';
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === state.view);
   });
@@ -401,6 +408,8 @@ function switchView(view) {
   state.view = view;
   render();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (view === 'student') loadStudentPortal().catch((e) => toast(e.message));
+  if (view === 'teacher') loadTeacherPortal().catch((e) => toast(e.message));
 }
 
 /* ================= AI Assistant ================= */
@@ -519,6 +528,7 @@ function setAuthMode(mode) {
   $('tabLogin').classList.toggle('active', !registering);
   $('tabRegister').classList.toggle('active', registering);
   $('authNameRow').hidden = !registering;
+  $('authRoleRow').hidden = !registering;
   $('authName').required = registering;
   $('authTitle').textContent = registering ? 'Create your account' : 'Welcome back';
   $('authSubtitle').textContent = registering
@@ -538,7 +548,7 @@ async function handleAuthSubmit(event) {
     const data = state.authMode === 'register'
       ? await api('/api/auth/register', {
           method: 'POST',
-          body: JSON.stringify({ name: $('authName').value.trim(), email, password })
+          body: JSON.stringify({ name: $('authName').value.trim(), email, password, role: $('authRole').value })
         })
       : await api('/api/auth/login', {
           method: 'POST',
@@ -834,6 +844,7 @@ function bindEvents() {
   $('aiTipsBtn').addEventListener('click', loadSuggestions);
   $('aiExamDate').min = addDays(todayStr(), 1);
 
+  bindPortalEvents();
   $('exportBtn').addEventListener('click', exportTasks);
   $('importFile').addEventListener('change', (e) => {
     if (e.target.files[0]) importTasks(e.target.files[0]);
@@ -996,6 +1007,647 @@ function bindEvents() {
     });
   });
 }
+
+/* ================= Student + Teacher portal ================= */
+
+function statCard(icon, value, label) {
+  return `<article class="card stat-card"><div class="stat-icon" aria-hidden="true">${icon}</div>
+    <p class="stat-value">${escapeHtml(value)}</p><p class="stat-label">${escapeHtml(label)}</p></article>`;
+}
+function fmtNum(n) {
+  const v = Number(n);
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+function emptyRow(cols, text) {
+  return `<tr><td colspan="${cols}" class="muted">${escapeHtml(text)}</td></tr>`;
+}
+
+/* ---------- Student tab ---------- */
+
+async function loadStudentPortal() {
+  const [marks, documents, attendance, assignments] = await Promise.all([
+    api('/api/student/marks'),
+    api('/api/student/documents'),
+    api('/api/student/attendance'),
+    api('/api/student/assignments')
+  ]);
+  state.portal.marks = marks;
+  state.portal.documents = documents;
+  state.portal.myAttendance = attendance;
+  state.portal.myAssignments = assignments;
+  renderStudentPortal();
+}
+
+function renderStudentPortal() {
+  const { marks, documents, myAttendance, myAssignments } = state.portal;
+  if (!marks) return;
+  const cgpa = marks.marks.length ? marks.cgpa.toFixed(2) : '—';
+  $('cgpaBadge').textContent = `CGPA ${cgpa}`;
+  $('studentStats').innerHTML = [
+    statCard('🎓', cgpa, 'Overall CGPA'),
+    statCard('📊', String(marks.marks.length), 'Subjects with marks'),
+    statCard('✅', myAttendance && myAttendance.linked ? `${myAttendance.percent}%` : '—', 'My attendance'),
+    statCard('🗂️', String(documents.length), 'Saved documents')
+  ].join('');
+
+  $('semesterGpas').innerHTML = marks.semesterGpas.length
+    ? marks.semesterGpas.map((s) =>
+        `<span class="chip">Semester ${s.semester} GPA <strong>${s.gpa.toFixed(2)}</strong></span>`).join('')
+    : '';
+
+  $('marksTable').innerHTML = `
+    <thead><tr><th>Subject</th><th>Sem</th><th>Internal</th><th>Marks</th><th>%</th>
+    <th>Grade pts</th><th>Credits</th><th></th></tr></thead>
+    <tbody>${marks.marks.length ? marks.marks.map((m) => `
+      <tr>
+        <td><strong>${escapeHtml(m.subjectName)}</strong></td>
+        <td>${m.semester}</td>
+        <td>${m.internalMarks == null ? '—' : fmtNum(m.internalMarks)}</td>
+        <td>${fmtNum(m.marksObtained)} / ${fmtNum(m.totalMarks)}</td>
+        <td>${m.percentage}%</td>
+        <td>${m.gradePoints}</td>
+        <td>${fmtNum(m.credits)}</td>
+        <td><div class="row-actions">
+          <button class="small-btn" type="button" data-edit-mark="${m.id}">Edit</button>
+          <button class="small-btn danger" type="button" data-delete-mark="${m.id}">Delete</button>
+        </div></td>
+      </tr>`).join('') : emptyRow(8, 'No marks yet. Add your first subject marks above.')}
+    </tbody>`;
+
+  $('docList').innerHTML = documents.length ? documents.map((d) => `
+    <div class="mini-item">
+      <span class="doc-icon" aria-hidden="true">${d.contentType === 'application/pdf' ? '📕' : '🖼️'}</span>
+      <div class="grow"><strong>${escapeHtml(d.name)}</strong>
+        <small>${(d.sizeBytes / 1024).toFixed(0)} KB · ${formatDate(d.createdAt.slice(0, 10))}</small></div>
+      <button class="small-btn" type="button" data-view-doc="${d.id}">View</button>
+      <button class="small-btn danger" type="button" data-delete-doc="${d.id}">Delete</button>
+    </div>`).join('')
+    : '<p class="muted">No documents yet. Upload your marksheet copy above.</p>';
+
+  if (myAttendance && myAttendance.linked) {
+    $('myAttendanceBadge').textContent = `${myAttendance.percent}%`;
+    $('myAttendanceBox').innerHTML = `
+      <p><strong>${myAttendance.presentDays}</strong> present out of <strong>${myAttendance.totalDays}</strong> days
+      ${myAttendance.percent < 75 && myAttendance.totalDays ? '— <span class="pill overdue">Below 75% — be careful!</span>' : ''}</p>
+      <div class="mini-list">${myAttendance.recentDays.slice(0, 10).map((d) => `
+        <div class="mini-item"><div class="grow"><strong>${formatDate(d.date)}</strong>
+          <small>Marked by ${escapeHtml(d.teacherName)}</small></div>
+          <span class="pill ${d.present ? 'low' : 'overdue'}">${d.present ? 'Present' : 'Absent'}</span>
+        </div>`).join('')}</div>`;
+  } else {
+    $('myAttendanceBadge').textContent = '—';
+    $('myAttendanceBox').innerHTML =
+      '<p class="muted">Not linked yet. When your teacher adds you to the class list with your StudyFlow email, your attendance will appear here.</p>';
+  }
+
+  $('myAssignmentsBox').innerHTML = myAssignments.length ? myAssignments.map((a) => `
+    <div class="mini-item"><div class="grow">
+      <strong>${escapeHtml(a.title)}</strong>
+      <small>${escapeHtml(a.subject || '')}${a.dueDate ? ` · Due ${formatDate(a.dueDate)}` : ''} · by ${escapeHtml(a.teacherName)}</small>
+    </div>
+    ${a.completed
+      ? `<span class="pill low">Completed${a.marksObtained != null ? ` · ${fmtNum(a.marksObtained)}/${fmtNum(a.maxMarks)}` : ''}</span>`
+      : '<span class="pill medium">Pending</span>'}
+    </div>`).join('')
+    : '<p class="muted">No assignments yet. They will appear here when your teacher creates them.</p>';
+}
+
+function resetMarkForm() {
+  $('markId').value = '';
+  $('markForm').reset();
+  $('markTotal').value = 100;
+  $('markCredits').value = 3;
+  $('saveMarkBtn').textContent = 'Add marks';
+  $('cancelMarkEdit').hidden = true;
+  $('markError').textContent = '';
+}
+
+async function handleMarkSubmit(event) {
+  event.preventDefault();
+  const id = $('markId').value;
+  const payload = {
+    subjectName: $('markSubject').value.trim(),
+    semester: Number($('markSemester').value),
+    internalMarks: $('markInternal').value === '' ? null : Number($('markInternal').value),
+    marksObtained: Number($('markObtained').value),
+    totalMarks: Number($('markTotal').value),
+    credits: Number($('markCredits').value)
+  };
+  try {
+    if (id) {
+      await api(`/api/student/marks/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast('Marks updated ✓');
+    } else {
+      await api('/api/student/marks', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Marks added ✓ CGPA updated');
+    }
+    resetMarkForm();
+    await loadStudentPortal();
+  } catch (error) {
+    $('markError').textContent = error.message;
+  }
+}
+
+async function handleDocSubmit(event) {
+  event.preventDefault();
+  const file = $('docFile').files[0];
+  if (!file) { $('docError').textContent = 'Please choose a file.'; return; }
+  if (file.size > 2 * 1024 * 1024) {
+    $('docError').textContent = 'File is too large. Please upload a file under 2 MB.';
+    return;
+  }
+  const form = new FormData();
+  form.append('name', $('docName').value.trim());
+  form.append('file', file);
+  $('uploadDocBtn').disabled = true;
+  try {
+    const response = await fetch('/api/student/documents', {
+      method: 'POST',
+      headers: state.token ? { Authorization: `Bearer ${state.token}` } : {},
+      body: form
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Upload failed. Please try again.');
+    toast('Document saved ✓');
+    $('docForm').reset();
+    $('docError').textContent = '';
+    await loadStudentPortal();
+  } catch (error) {
+    $('docError').textContent = error.message;
+  } finally {
+    $('uploadDocBtn').disabled = false;
+  }
+}
+
+async function viewDocument(id) {
+  try {
+    const response = await fetch(`/api/student/documents/${id}/download`, {
+      headers: state.token ? { Authorization: `Bearer ${state.token}` } : {}
+    });
+    if (!response.ok) throw new Error('Could not open the document.');
+    const blob = await response.blob();
+    window.open(URL.createObjectURL(blob), '_blank');
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+/* ---------- Teacher tab ---------- */
+
+async function loadTeacherPortal() {
+  const [overview, roster, summary, assignments, teacherMarks] = await Promise.all([
+    api('/api/teacher/overview'),
+    api('/api/teacher/roster'),
+    api('/api/teacher/attendance/summary'),
+    api('/api/teacher/assignments'),
+    api('/api/teacher/marks')
+  ]);
+  Object.assign(state.portal, { overview, roster, attendanceSummary: summary, assignments, teacherMarks });
+  if (!state.portal.attendanceDate) {
+    state.portal.attendanceDate = todayStr();
+    $('attendanceDate').value = state.portal.attendanceDate;
+    await loadAttendanceForDate();
+  }
+  renderTeacherPortal();
+}
+
+function renderTeacherPortal() {
+  const { overview, roster, attendanceSummary, assignments, teacherMarks } = state.portal;
+  if (!overview) return;
+  $('teacherStats').innerHTML = [
+    statCard('👥', String(overview.totalStudents), 'Class students'),
+    statCard('✅', overview.totalStudents ? `${overview.averageAttendancePercent}%` : '—', 'Average attendance'),
+    statCard('📝', `${overview.pendingAssignments} / ${overview.totalAssignments}`, 'Assignments pending'),
+    statCard('⚠️', String(overview.lowAttendance.length), 'Students below 75%')
+  ].join('');
+
+  $('lowAttendanceBox').innerHTML = overview.lowAttendance.length
+    ? overview.lowAttendance.map((s) => `
+      <div class="mini-item"><div class="grow"><strong>${escapeHtml(s.studentName)}</strong>
+        <small>${escapeHtml(s.rollNo || '')} · ${s.presentDays}/${s.totalDays} days</small></div>
+        <span class="pill overdue">${s.percent}%</span></div>`).join('')
+    : '<p class="muted">Good news — no student is below 75% attendance.</p>';
+
+  $('toppersBox').innerHTML = overview.toppers.length
+    ? overview.toppers.map((s, i) => `
+      <div class="mini-item"><div class="grow"><strong>${i + 1}. ${escapeHtml(s.studentName)}</strong>
+        <small>${s.subjects} subject(s)</small></div>
+        <span class="pill low">${s.averagePercent}% avg</span></div>`).join('')
+    : '<p class="muted">Enter student marks below and toppers will appear here.</p>';
+
+  $('rosterTable').innerHTML = `
+    <thead><tr><th>Name</th><th>Roll no</th><th>Class</th><th>Email</th><th></th></tr></thead>
+    <tbody>${roster.length ? roster.map((r) => `
+      <tr><td><strong>${escapeHtml(r.name)}</strong></td>
+        <td>${escapeHtml(r.rollNo || '—')}</td>
+        <td>${escapeHtml(r.className || '—')}</td>
+        <td>${escapeHtml(r.email || '—')}</td>
+        <td><div class="row-actions">
+          <button class="small-btn" type="button" data-edit-roster="${r.id}">Edit</button>
+          <button class="small-btn danger" type="button" data-delete-roster="${r.id}">Delete</button>
+        </div></td></tr>`).join('')
+      : emptyRow(5, 'No students yet. Add your class students above.')}
+    </tbody>`;
+
+  $('teacherMarkStudent').innerHTML = roster.length
+    ? roster.map((r) => `<option value="${r.id}">${escapeHtml(r.name)}${r.rollNo ? ` (${escapeHtml(r.rollNo)})` : ''}</option>`).join('')
+    : '<option value="">Add a student first</option>';
+
+  renderAttendanceList();
+
+  $('attendanceSummaryTable').innerHTML = `
+    <thead><tr><th>Student</th><th>Roll no</th><th>Present</th><th>Total days</th><th>%</th></tr></thead>
+    <tbody>${attendanceSummary.length ? attendanceSummary.map((s) => `
+      <tr><td><strong>${escapeHtml(s.studentName)}</strong></td>
+        <td>${escapeHtml(s.rollNo || '—')}</td>
+        <td>${s.presentDays}</td><td>${s.totalDays}</td>
+        <td><span class="pill ${s.totalDays && s.percent < 75 ? 'overdue' : 'low'}">${s.totalDays ? `${s.percent}%` : '—'}</span></td></tr>`).join('')
+      : emptyRow(5, 'No students yet.')}
+    </tbody>`;
+
+  $('assignmentList').innerHTML = assignments.length ? assignments.map((a) => `
+    <div class="mini-item"><div class="grow">
+      <strong>${escapeHtml(a.title)}</strong>
+      <small>${escapeHtml(a.subject || '')}${a.dueDate ? ` · Due ${formatDate(a.dueDate)}` : ''} · Max ${fmtNum(a.maxMarks)} marks · ${a.completedCount}/${a.totalStudents} completed</small>
+    </div>
+    <button class="small-btn" type="button" data-open-submissions="${a.id}">Submissions</button>
+    <button class="small-btn" type="button" data-edit-assignment="${a.id}">Edit</button>
+    <button class="small-btn danger" type="button" data-delete-assignment="${a.id}">Delete</button>
+    </div>`).join('')
+    : '<p class="muted">No assignments yet. Create the first assignment above.</p>';
+
+  $('teacherMarksTable').innerHTML = `
+    <thead><tr><th>Student</th><th>Subject</th><th>Sem</th><th>Internal</th><th>Marks</th><th>%</th><th></th></tr></thead>
+    <tbody>${teacherMarks.length ? teacherMarks.map((m) => `
+      <tr><td><strong>${escapeHtml(m.rosterStudentName || '')}</strong></td>
+        <td>${escapeHtml(m.subjectName)}</td>
+        <td>${m.semester}</td>
+        <td>${m.internalMarks == null ? '—' : fmtNum(m.internalMarks)}</td>
+        <td>${fmtNum(m.marksObtained)} / ${fmtNum(m.totalMarks)}</td>
+        <td>${m.percentage}%</td>
+        <td><div class="row-actions">
+          <button class="small-btn" type="button" data-edit-teacher-mark="${m.id}">Edit</button>
+          <button class="small-btn danger" type="button" data-delete-teacher-mark="${m.id}">Delete</button>
+        </div></td></tr>`).join('')
+      : emptyRow(7, 'No marks entered yet.')}
+    </tbody>`;
+}
+
+function renderAttendanceList() {
+  const { roster, attendanceEntries } = state.portal;
+  $('attendanceList').innerHTML = roster.length ? roster.map((r) => {
+    const present = attendanceEntries[r.id] !== false; // default present
+    return `
+    <div class="attendance-row">
+      <div class="grow"><strong>${escapeHtml(r.name)}</strong>
+        <small>${escapeHtml(r.rollNo || '')}${r.className ? ` · ${escapeHtml(r.className)}` : ''}</small></div>
+      <div class="present-toggle">
+        <button type="button" data-attendance="${r.id}:true" class="${present ? 'on-present' : ''}">Present</button>
+        <button type="button" data-attendance="${r.id}:false" class="${present ? '' : 'on-absent'}">Absent</button>
+      </div>
+    </div>`;
+  }).join('') : '<p class="muted">Add class students first, then take attendance.</p>';
+}
+
+async function loadAttendanceForDate() {
+  const date = $('attendanceDate').value || todayStr();
+  state.portal.attendanceDate = date;
+  const data = await api(`/api/teacher/attendance?date=${date}`);
+  state.portal.attendanceEntries = {};
+  data.entries.forEach((e) => { state.portal.attendanceEntries[e.rosterStudentId] = e.present; });
+  renderAttendanceList();
+}
+
+async function handleAttendanceSubmit(event) {
+  event.preventDefault();
+  const date = $('attendanceDate').value;
+  if (!date) { $('attendanceError').textContent = 'Please choose a date.'; return; }
+  const entries = state.portal.roster.map((r) => ({
+    rosterStudentId: r.id,
+    present: state.portal.attendanceEntries[r.id] !== false
+  }));
+  if (!entries.length) { $('attendanceError').textContent = 'Add class students first.'; return; }
+  try {
+    await api('/api/teacher/attendance', {
+      method: 'POST', body: JSON.stringify({ date, entries })
+    });
+    $('attendanceError').textContent = '';
+    toast(`Attendance saved for ${formatDate(date)} ✓`);
+    await loadTeacherPortal();
+  } catch (error) {
+    $('attendanceError').textContent = error.message;
+  }
+}
+
+function resetRosterForm() {
+  $('rosterId').value = '';
+  $('rosterForm').reset();
+  $('saveRosterBtn').textContent = 'Add student';
+  $('cancelRosterEdit').hidden = true;
+  $('rosterError').textContent = '';
+}
+
+async function handleRosterSubmit(event) {
+  event.preventDefault();
+  const id = $('rosterId').value;
+  const payload = {
+    name: $('rosterName').value.trim(),
+    rollNo: $('rosterRoll').value.trim() || null,
+    className: $('rosterClass').value.trim() || null,
+    email: $('rosterEmail').value.trim() || null
+  };
+  try {
+    if (id) {
+      await api(`/api/teacher/roster/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast('Student updated ✓');
+    } else {
+      await api('/api/teacher/roster', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Student added to class ✓');
+    }
+    resetRosterForm();
+    await loadTeacherPortal();
+  } catch (error) {
+    $('rosterError').textContent = error.message;
+  }
+}
+
+function resetAssignmentForm() {
+  $('assignmentId').value = '';
+  $('assignmentForm').reset();
+  $('assignmentMax').value = 10;
+  $('saveAssignmentBtn').textContent = 'Add assignment';
+  $('cancelAssignmentEdit').hidden = true;
+  $('assignmentError').textContent = '';
+}
+
+async function handleAssignmentSubmit(event) {
+  event.preventDefault();
+  const id = $('assignmentId').value;
+  const payload = {
+    title: $('assignmentTitle').value.trim(),
+    subject: $('assignmentSubject').value.trim() || null,
+    dueDate: $('assignmentDue').value || null,
+    maxMarks: Number($('assignmentMax').value)
+  };
+  try {
+    if (id) {
+      await api(`/api/teacher/assignments/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast('Assignment updated ✓');
+    } else {
+      await api('/api/teacher/assignments', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Assignment created ✓');
+    }
+    resetAssignmentForm();
+    await loadTeacherPortal();
+  } catch (error) {
+    $('assignmentError').textContent = error.message;
+  }
+}
+
+async function openSubmissions(assignmentId) {
+  const assignment = state.portal.assignments.find((a) => a.id === assignmentId);
+  const submissions = await api(`/api/teacher/assignments/${assignmentId}/submissions`);
+  state.portal.openAssignmentId = assignmentId;
+  $('submissionTitle').textContent =
+    `Submissions — ${assignment ? assignment.title : ''} (max ${assignment ? fmtNum(assignment.maxMarks) : ''} marks)`;
+  $('submissionList').innerHTML = submissions.length ? submissions.map((s) => `
+    <div class="submission-row" data-submission-row="${s.rosterStudentId}">
+      <div class="grow"><strong>${escapeHtml(s.studentName)}</strong>
+        <small>${escapeHtml(s.rollNo || '')}</small></div>
+      <label class="check-label">
+        <input type="checkbox" data-sub-completed ${s.completed ? 'checked' : ''} /> Completed
+      </label>
+      <input type="number" min="0" step="0.5" placeholder="Marks" data-sub-marks
+        value="${s.marksObtained == null ? '' : s.marksObtained}" aria-label="Marks obtained" />
+    </div>`).join('')
+    : '<p class="muted">Add class students first.</p>';
+  $('submissionError').textContent = '';
+  $('submissionBox').hidden = false;
+  $('submissionBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function handleSubmissionSubmit(event) {
+  event.preventDefault();
+  const assignmentId = state.portal.openAssignmentId;
+  if (!assignmentId) return;
+  const entries = [...document.querySelectorAll('[data-submission-row]')].map((row) => ({
+    rosterStudentId: Number(row.dataset.submissionRow),
+    completed: row.querySelector('[data-sub-completed]').checked,
+    marksObtained: row.querySelector('[data-sub-marks]').value === ''
+      ? null : Number(row.querySelector('[data-sub-marks]').value)
+  }));
+  try {
+    await api(`/api/teacher/assignments/${assignmentId}/submissions`, {
+      method: 'PUT', body: JSON.stringify({ entries })
+    });
+    toast('Submissions saved ✓');
+    await loadTeacherPortal();
+    await openSubmissions(assignmentId);
+  } catch (error) {
+    $('submissionError').textContent = error.message;
+  }
+}
+
+function resetTeacherMarkForm() {
+  $('teacherMarkId').value = '';
+  $('teacherMarkForm').reset();
+  $('teacherMarkTotal').value = 100;
+  $('teacherMarkCredits').value = 3;
+  $('saveTeacherMarkBtn').textContent = 'Add marks';
+  $('cancelTeacherMarkEdit').hidden = true;
+  $('teacherMarkError').textContent = '';
+}
+
+async function handleTeacherMarkSubmit(event) {
+  event.preventDefault();
+  const id = $('teacherMarkId').value;
+  const payload = {
+    rosterStudentId: Number($('teacherMarkStudent').value) || null,
+    subjectName: $('teacherMarkSubject').value.trim(),
+    semester: Number($('teacherMarkSemester').value),
+    internalMarks: $('teacherMarkInternal').value === '' ? null : Number($('teacherMarkInternal').value),
+    marksObtained: Number($('teacherMarkObtained').value),
+    totalMarks: Number($('teacherMarkTotal').value),
+    credits: Number($('teacherMarkCredits').value)
+  };
+  try {
+    if (id) {
+      await api(`/api/teacher/marks/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast('Marks updated ✓');
+    } else {
+      await api('/api/teacher/marks', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Marks added ✓');
+    }
+    resetTeacherMarkForm();
+    await loadTeacherPortal();
+  } catch (error) {
+    $('teacherMarkError').textContent = error.message;
+  }
+}
+
+function bindPortalEvents() {
+  $('markForm').addEventListener('submit', handleMarkSubmit);
+  $('cancelMarkEdit').addEventListener('click', resetMarkForm);
+  $('docForm').addEventListener('submit', handleDocSubmit);
+  $('rosterForm').addEventListener('submit', handleRosterSubmit);
+  $('cancelRosterEdit').addEventListener('click', resetRosterForm);
+  $('attendanceForm').addEventListener('submit', handleAttendanceSubmit);
+  $('loadAttendanceBtn').addEventListener('click', () =>
+    loadAttendanceForDate().catch((e) => { $('attendanceError').textContent = e.message; }));
+  $('attendanceDate').addEventListener('change', () =>
+    loadAttendanceForDate().catch((e) => { $('attendanceError').textContent = e.message; }));
+  $('assignmentForm').addEventListener('submit', handleAssignmentSubmit);
+  $('cancelAssignmentEdit').addEventListener('click', resetAssignmentForm);
+  $('submissionForm').addEventListener('submit', handleSubmissionSubmit);
+  $('teacherMarkForm').addEventListener('submit', handleTeacherMarkSubmit);
+  $('cancelTeacherMarkEdit').addEventListener('click', resetTeacherMarkForm);
+
+  document.addEventListener('click', async (event) => {
+    const att = event.target.closest('[data-attendance]');
+    if (att) {
+      const [id, value] = att.dataset.attendance.split(':');
+      state.portal.attendanceEntries[id] = value === 'true';
+      renderAttendanceList();
+      return;
+    }
+    const editMark = event.target.closest('[data-edit-mark]');
+    if (editMark) {
+      const m = state.portal.marks.marks.find((x) => x.id === Number(editMark.dataset.editMark));
+      if (m) {
+        $('markId').value = m.id;
+        $('markSubject').value = m.subjectName;
+        $('markSemester').value = m.semester;
+        $('markInternal').value = m.internalMarks == null ? '' : m.internalMarks;
+        $('markObtained').value = m.marksObtained;
+        $('markTotal').value = m.totalMarks;
+        $('markCredits').value = m.credits;
+        $('saveMarkBtn').textContent = 'Save marks';
+        $('cancelMarkEdit').hidden = false;
+        $('markSubject').focus();
+      }
+      return;
+    }
+    const deleteMark = event.target.closest('[data-delete-mark]');
+    if (deleteMark) {
+      askConfirm('Delete these marks?', 'This subject mark record will be removed permanently.',
+        'Yes, delete', async () => {
+          try {
+            await api(`/api/student/marks/${deleteMark.dataset.deleteMark}`, { method: 'DELETE' });
+            toast('Marks deleted');
+            await loadStudentPortal();
+          } catch (error) { toast(error.message); }
+        });
+      return;
+    }
+    const viewDoc = event.target.closest('[data-view-doc]');
+    if (viewDoc) { await viewDocument(Number(viewDoc.dataset.viewDoc)); return; }
+    const deleteDoc = event.target.closest('[data-delete-doc]');
+    if (deleteDoc) {
+      askConfirm('Delete this document?', 'The saved copy will be removed permanently.',
+        'Yes, delete', async () => {
+          try {
+            await api(`/api/student/documents/${deleteDoc.dataset.deleteDoc}`, { method: 'DELETE' });
+            toast('Document deleted');
+            await loadStudentPortal();
+          } catch (error) { toast(error.message); }
+        });
+      return;
+    }
+    const editRoster = event.target.closest('[data-edit-roster]');
+    if (editRoster) {
+      const r = state.portal.roster.find((x) => x.id === Number(editRoster.dataset.editRoster));
+      if (r) {
+        $('rosterId').value = r.id;
+        $('rosterName').value = r.name;
+        $('rosterRoll').value = r.rollNo || '';
+        $('rosterClass').value = r.className || '';
+        $('rosterEmail').value = r.email || '';
+        $('saveRosterBtn').textContent = 'Save student';
+        $('cancelRosterEdit').hidden = false;
+        $('rosterName').focus();
+      }
+      return;
+    }
+    const deleteRoster = event.target.closest('[data-delete-roster]');
+    if (deleteRoster) {
+      const r = state.portal.roster.find((x) => x.id === Number(deleteRoster.dataset.deleteRoster));
+      askConfirm('Remove this student?',
+        `${r ? r.name : 'This student'} and their attendance, assignment and marks records will be removed.`,
+        'Yes, remove', async () => {
+          try {
+            await api(`/api/teacher/roster/${deleteRoster.dataset.deleteRoster}`, { method: 'DELETE' });
+            toast('Student removed');
+            await loadTeacherPortal();
+          } catch (error) { toast(error.message); }
+        });
+      return;
+    }
+    const openSubs = event.target.closest('[data-open-submissions]');
+    if (openSubs) {
+      try { await openSubmissions(Number(openSubs.dataset.openSubmissions)); }
+      catch (error) { toast(error.message); }
+      return;
+    }
+    const editAssignment = event.target.closest('[data-edit-assignment]');
+    if (editAssignment) {
+      const a = state.portal.assignments.find((x) => x.id === Number(editAssignment.dataset.editAssignment));
+      if (a) {
+        $('assignmentId').value = a.id;
+        $('assignmentTitle').value = a.title;
+        $('assignmentSubject').value = a.subject || '';
+        $('assignmentDue').value = a.dueDate || '';
+        $('assignmentMax').value = a.maxMarks;
+        $('saveAssignmentBtn').textContent = 'Save assignment';
+        $('cancelAssignmentEdit').hidden = false;
+        $('assignmentTitle').focus();
+      }
+      return;
+    }
+    const deleteAssignment = event.target.closest('[data-delete-assignment]');
+    if (deleteAssignment) {
+      askConfirm('Delete this assignment?', 'The assignment and its submissions will be removed.',
+        'Yes, delete', async () => {
+          try {
+            await api(`/api/teacher/assignments/${deleteAssignment.dataset.deleteAssignment}`, { method: 'DELETE' });
+            $('submissionBox').hidden = true;
+            toast('Assignment deleted');
+            await loadTeacherPortal();
+          } catch (error) { toast(error.message); }
+        });
+      return;
+    }
+    const editTeacherMark = event.target.closest('[data-edit-teacher-mark]');
+    if (editTeacherMark) {
+      const m = state.portal.teacherMarks.find((x) => x.id === Number(editTeacherMark.dataset.editTeacherMark));
+      if (m) {
+        $('teacherMarkId').value = m.id;
+        $('teacherMarkStudent').value = m.rosterStudentId;
+        $('teacherMarkSubject').value = m.subjectName;
+        $('teacherMarkSemester').value = m.semester;
+        $('teacherMarkInternal').value = m.internalMarks == null ? '' : m.internalMarks;
+        $('teacherMarkObtained').value = m.marksObtained;
+        $('teacherMarkTotal').value = m.totalMarks;
+        $('teacherMarkCredits').value = m.credits;
+        $('saveTeacherMarkBtn').textContent = 'Save marks';
+        $('cancelTeacherMarkEdit').hidden = false;
+        $('teacherMarkSubject').focus();
+      }
+      return;
+    }
+    const deleteTeacherMark = event.target.closest('[data-delete-teacher-mark]');
+    if (deleteTeacherMark) {
+      askConfirm('Delete these marks?', 'This mark record will be removed permanently.',
+        'Yes, delete', async () => {
+          try {
+            await api(`/api/teacher/marks/${deleteTeacherMark.dataset.deleteTeacherMark}`, { method: 'DELETE' });
+            toast('Marks deleted');
+            await loadTeacherPortal();
+          } catch (error) { toast(error.message); }
+        });
+    }
+  });
+}
+
 
 /* ================= Start ================= */
 

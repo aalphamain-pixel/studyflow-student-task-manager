@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS students (
     name          VARCHAR(100) NOT NULL,
     email         VARCHAR(190) NOT NULL,
     password_hash VARCHAR(100) NOT NULL,
+    role          VARCHAR(10)  NULL DEFAULT 'STUDENT',
     created_at    TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
     UNIQUE KEY idx_students_email (email)
@@ -81,6 +82,100 @@ CREATE TABLE IF NOT EXISTS activity_logs (
     CONSTRAINT fk_activity_student
         FOREIGN KEY (student_id) REFERENCES students (id)
         ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+-- Class students managed by a teacher (email optionally links a registered student)
+CREATE TABLE IF NOT EXISTS roster_students (
+    id         BIGINT       NOT NULL AUTO_INCREMENT,
+    name       VARCHAR(100) NOT NULL,
+    roll_no    VARCHAR(40)  NULL,
+    class_name VARCHAR(60)  NULL,
+    email      VARCHAR(190) NULL,
+    teacher_id BIGINT       NOT NULL,
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    KEY idx_roster_teacher (teacher_id),
+    KEY idx_roster_email (email),
+    CONSTRAINT fk_roster_teacher FOREIGN KEY (teacher_id) REFERENCES students (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+-- Subject marks: owner = account that entered them; roster_student_id NULL = student self-marks
+CREATE TABLE IF NOT EXISTS mark_records (
+    id                BIGINT       NOT NULL AUTO_INCREMENT,
+    subject_name      VARCHAR(100) NOT NULL,
+    semester          INT          NOT NULL,
+    internal_marks    DOUBLE       NULL,
+    marks_obtained    DOUBLE       NOT NULL,
+    total_marks       DOUBLE       NOT NULL DEFAULT 100,
+    credits           DOUBLE       NOT NULL DEFAULT 3,
+    owner_id          BIGINT       NOT NULL,
+    roster_student_id BIGINT       NULL,
+    created_at        TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    KEY idx_marks_owner (owner_id),
+    KEY idx_marks_roster (roster_student_id),
+    CONSTRAINT fk_marks_owner FOREIGN KEY (owner_id) REFERENCES students (id) ON DELETE CASCADE,
+    CONSTRAINT fk_marks_roster FOREIGN KEY (roster_student_id) REFERENCES roster_students (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+-- Marksheet / document copies saved by a student (image or PDF, max 2 MB)
+CREATE TABLE IF NOT EXISTS student_documents (
+    id           BIGINT       NOT NULL AUTO_INCREMENT,
+    name         VARCHAR(150) NOT NULL,
+    content_type VARCHAR(100) NOT NULL,
+    size_bytes   BIGINT       NOT NULL,
+    data         LONGBLOB     NOT NULL,
+    owner_id     BIGINT       NOT NULL,
+    created_at   TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    KEY idx_documents_owner (owner_id),
+    CONSTRAINT fk_documents_owner FOREIGN KEY (owner_id) REFERENCES students (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+-- One present/absent mark per roster student per date
+CREATE TABLE IF NOT EXISTS attendance_records (
+    id                BIGINT       NOT NULL AUTO_INCREMENT,
+    attendance_date   DATE         NOT NULL,
+    present           BIT(1)       NOT NULL,
+    teacher_id        BIGINT       NOT NULL,
+    roster_student_id BIGINT       NOT NULL,
+    created_at        TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_attendance_roster_date (roster_student_id, attendance_date),
+    KEY idx_attendance_teacher (teacher_id),
+    KEY idx_attendance_roster (roster_student_id),
+    CONSTRAINT fk_attendance_teacher FOREIGN KEY (teacher_id) REFERENCES students (id) ON DELETE CASCADE,
+    CONSTRAINT fk_attendance_roster FOREIGN KEY (roster_student_id) REFERENCES roster_students (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+-- Assignments created by a teacher
+CREATE TABLE IF NOT EXISTS class_assignments (
+    id         BIGINT       NOT NULL AUTO_INCREMENT,
+    title      VARCHAR(150) NOT NULL,
+    subject    VARCHAR(100) NULL,
+    due_date   DATE         NULL,
+    max_marks  DOUBLE       NOT NULL DEFAULT 10,
+    teacher_id BIGINT       NOT NULL,
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    KEY idx_assignments_teacher (teacher_id),
+    CONSTRAINT fk_assignments_teacher FOREIGN KEY (teacher_id) REFERENCES students (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+-- Completion + marks per roster student per assignment
+CREATE TABLE IF NOT EXISTS assignment_submissions (
+    id                BIGINT       NOT NULL AUTO_INCREMENT,
+    completed         BIT(1)       NOT NULL,
+    marks_obtained    DOUBLE       NULL,
+    assignment_id     BIGINT       NOT NULL,
+    roster_student_id BIGINT       NOT NULL,
+    created_at        TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_submission_assignment_roster (assignment_id, roster_student_id),
+    KEY idx_submissions_assignment (assignment_id),
+    KEY idx_submissions_roster (roster_student_id),
+    CONSTRAINT fk_submissions_assignment FOREIGN KEY (assignment_id) REFERENCES class_assignments (id) ON DELETE CASCADE,
+    CONSTRAINT fk_submissions_roster FOREIGN KEY (roster_student_id) REFERENCES roster_students (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
 -- No seed users on purpose: register your own account in the app.
