@@ -11,6 +11,25 @@ const STUDENT_KEY = 'studyflow.student';
 const THEME_KEY = 'studyflow.theme';
 const PRIORITY_ORDER = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 const $ = (id) => document.getElementById(id);
+const lucide = (paths) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const ICONS = {
+  book: lucide('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>'),
+  check: lucide('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>'),
+  clock: lucide('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
+  alert: lucide('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
+  moon: lucide('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'),
+  sun: lucide('<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'),
+  plus: lucide('<path d="M5 12h14"/><path d="M12 5v14"/>'),
+  pencil: lucide('<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>'),
+  trash: lucide('<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'),
+  undo: lucide('<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>'),
+  wave: lucide('<path d="M7 11.5V14a5 5 0 0 0 5 5h1a5 5 0 0 0 5-5v-1.5"/><path d="M7 11.5a1.5 1.5 0 0 1 3 0V6a1.5 1.5 0 0 1 3 0v5"/>')
+};
+function setBusy(btn, busy, busyText) {
+  if (!btn) return;
+  if (busy) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.setAttribute('aria-busy','true'); if (busyText) btn.textContent = busyText; }
+  else { btn.disabled = false; btn.removeAttribute('aria-busy'); if (btn.dataset.label) btn.innerHTML = btn.dataset.label; }
+}
 
 function pad(n) { return String(n).padStart(2, '0'); }
 function toDateStr(date) { return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`; }
@@ -148,7 +167,7 @@ async function loadVisibleTasks() {
 
 /* ================= Rendering ================= */
 
-const VIEW_TITLES = { dashboard: 'Dashboard', tasks: 'All tasks', calendar: 'Calendar', progress: 'Progress', ai: 'AI Assistant', student: '🎓 Student', teacher: '👩‍🏫 Teacher', admin: '🛡️ Admin', questionbank: '📚 Question Bank' };
+const VIEW_TITLES = { dashboard: 'Dashboard', tasks: 'All tasks', calendar: 'Calendar', progress: 'Progress', ai: 'AI Assistant', student: ' Student', teacher: '‍ Teacher', admin: ' Admin', questionbank: ' Question Bank' };
 
 function priorityPill(task) {
   const label = task.priority[0] + task.priority.slice(1).toLowerCase();
@@ -191,13 +210,13 @@ function renderChrome(today) {
   $('bottomTeacher').hidden = role !== 'TEACHER';
   $('bottomAdmin').hidden = role !== 'ADMIN';
   document.querySelectorAll('[data-bottom-view]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.bottomView === state.view);
+    const on = btn.dataset.bottomView === state.view; btn.classList.toggle('active', on); if (on) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');
   });
   const unread = state.portal.notifications.unreadCount || 0;
   $('bellCount').hidden = unread === 0;
   $('bellCount').textContent = unread > 99 ? '99+' : String(unread);
   document.querySelectorAll('.nav-item').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.view === state.view);
+    const on = btn.dataset.view === state.view; btn.classList.toggle('active', on); if (on) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');
   });
   document.querySelectorAll('.view').forEach((section) => {
     section.classList.toggle('active', section.id === `view-${state.view}`);
@@ -221,8 +240,12 @@ function renderChrome(today) {
     .map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
   subjectSelect.value = state.filters.subjectId;
 
+  const prevSubject = $('taskSubject').value;
   $('taskSubject').innerHTML = state.subjects
     .map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+  if (prevSubject && state.subjects.some((s) => String(s.id) === String(prevSubject))) {
+    $('taskSubject').value = prevSubject;
+  }
 
   $('subjectChips').innerHTML = [
     `<button type="button" class="chip ${state.filters.subjectId === 'all' ? 'active' : ''}" data-chip-subject="all">All subjects</button>`,
@@ -264,14 +287,14 @@ function renderDashboard(today) {
   const d = state.dashboard;
   if (!d) return;
   const cards = [
-    ['📚', d.totalTasks, 'Total tasks'],
-    ['✅', d.completedTasks, 'Completed'],
-    ['⏳', d.pendingTasks, 'Pending'],
-    ['⚠️', d.overdueTasks, 'Overdue']
+    ['book', d.totalTasks, 'Total tasks'],
+    ['check', d.completedTasks, 'Completed'],
+    ['clock', d.pendingTasks, 'Pending'],
+    ['alert', d.overdueTasks, 'Overdue']
   ];
   $('statsGrid').innerHTML = cards.map(([icon, value, label]) => `
     <article class="card stat-card">
-      <div class="stat-icon" aria-hidden="true">${icon}</div>
+      <div class="stat-icon" aria-hidden="true">${ICONS[icon] || icon}</div>
       <p class="stat-value">${value}</p>
       <p class="stat-label">${label}</p>
     </article>`).join('');
@@ -295,10 +318,7 @@ function renderDashboard(today) {
 
   $('subjectProgress').innerHTML = subjectProgressHtml();
 
-  const icons = {
-    ACCOUNT: '👋', SUBJECT: '📘', TASK_CREATED: '➕',
-    TASK_UPDATED: '✏️', TASK_COMPLETED: '✅', TASK_REOPENED: '↩️', TASK_DELETED: '🗑️'
-  };
+  const icons = { ACCOUNT: ICONS.wave, SUBJECT: ICONS.book, TASK_CREATED: ICONS.plus, TASK_UPDATED: ICONS.pencil, TASK_COMPLETED: ICONS.check, TASK_REOPENED: ICONS.undo, TASK_DELETED: ICONS.trash };
   $('recentActivity').innerHTML = d.recentActivity.length
     ? d.recentActivity.map((item) => `
       <div class="activity-item">
@@ -316,7 +336,7 @@ function renderTasks(today) {
     <article class="task-card ${task.status === 'COMPLETED' ? 'completed' : ''}">
       <button type="button" class="check ${task.status === 'COMPLETED' ? 'done' : ''}"
         data-toggle-task="${task.id}"
-        aria-label="${task.status === 'COMPLETED' ? 'Mark as pending' : 'Mark as completed'}: ${escapeHtml(task.title)}">✓</button>
+        aria-label="${task.status === 'COMPLETED' ? 'Mark as pending' : 'Mark as completed'}: ${escapeHtml(task.title)}"></button>
       <div class="task-body">
         <p class="task-title">${escapeHtml(task.title)}</p>
         ${task.description ? `<p class="task-notes">${escapeHtml(task.description)}</p>` : ''}
@@ -385,10 +405,10 @@ function renderProgress() {
 
   const best = [...d.subjectProgress].sort((a, b) => b.percent - a.percent)[0];
   const insights = [];
-  if (d.overdueTasks > 0) insights.push(`⚠️ You have <strong>${d.overdueTasks} overdue</strong> task${d.overdueTasks > 1 ? 's' : ''}. Start with the oldest one — finishing it will feel great.`);
-  if (d.dueToday > 0) insights.push(`📌 <strong>${d.dueToday}</strong> task${d.dueToday > 1 ? 's are' : ' is'} due today.`);
-  if (best && best.total > 0) insights.push(`🏆 Your strongest subject is <strong>${escapeHtml(best.subjectName)}</strong> at ${best.percent}% complete.`);
-  if (!insights.length) insights.push('🌱 Add tasks and complete them to unlock insights here.');
+  if (d.overdueTasks > 0) insights.push(` You have <strong>${d.overdueTasks} overdue</strong> task${d.overdueTasks > 1 ? 's' : ''}. Start with the oldest one — finishing it will feel great.`);
+  if (d.dueToday > 0) insights.push(` <strong>${d.dueToday}</strong> task${d.dueToday > 1 ? 's are' : ' is'} due today.`);
+  if (best && best.total > 0) insights.push(` Your strongest subject is <strong>${escapeHtml(best.subjectName)}</strong> at ${best.percent}% complete.`);
+  if (!insights.length) insights.push(' Add tasks and complete them to unlock insights here.');
   $('insights').innerHTML = insights.map((text) => `<div class="insight">${text}</div>`).join('');
   $('subjectReport').innerHTML = subjectProgressHtml();
 }
@@ -466,7 +486,7 @@ async function withAiLoading(button, loadingText, work) {
 function showAiBadge(id, aiPowered) {
   const badge = $(id);
   badge.hidden = false;
-  badge.textContent = aiPowered ? '✨ AI powered' : 'Smart rules';
+  badge.textContent = aiPowered ? ' AI powered' : 'Smart rules';
 }
 
 async function askAi() {
@@ -503,7 +523,7 @@ async function makeStudyPlan() {
     box.innerHTML = aiTextHtml(data.plan);
     box.hidden = false;
     showAiBadge('aiPlanBadge', data.aiPowered);
-    toast('Your study plan is ready 📅');
+    toast('Your study plan is ready');
   });
 }
 
@@ -547,6 +567,8 @@ function setAuthMode(mode) {
   const registering = mode === 'register';
   $('tabLogin').classList.toggle('active', !registering);
   $('tabRegister').classList.toggle('active', registering);
+  $('tabLogin').setAttribute('aria-selected', String(!registering));
+  $('tabRegister').setAttribute('aria-selected', String(registering));
   $('authNameRow').hidden = !registering;
   $('authRoleRow').hidden = !registering;
   $('authName').required = registering;
@@ -561,6 +583,8 @@ function setAuthMode(mode) {
 
 async function handleAuthSubmit(event) {
   event.preventDefault();
+  if ($('authSubmit').disabled) return;
+  setBusy($('authSubmit'), true, state.authMode === 'register' ? 'Creating account…' : 'Logging in…');
   $('authError').textContent = '';
   const email = $('authEmail').value.trim();
   const password = $('authPassword').value;
@@ -578,11 +602,11 @@ async function handleAuthSubmit(event) {
     showApp();
     await refreshAll();
     toast(state.authMode === 'register'
-      ? `Welcome to StudyFlow, ${data.student.name}! 🎉`
+      ? `Welcome to StudyFlow, ${data.student.name}!`
       : `Welcome back, ${data.student.name}!`);
   } catch (error) {
     $('authError').textContent = error.message;
-  }
+  } finally { setBusy($('authSubmit'), false); setAuthMode(state.authMode); }
 }
 
 async function logout() {
@@ -616,6 +640,7 @@ function closeTaskModal() { $('modalBackdrop').hidden = true; }
 
 async function handleTaskSubmit(event) {
   event.preventDefault();
+  if ($('saveTaskBtn').disabled) return;
   const id = $('taskId').value;
   const payload = {
     title: $('taskTitle').value.trim(),
@@ -627,25 +652,26 @@ async function handleTaskSubmit(event) {
   };
   if (!payload.title) { $('formError').textContent = 'Please enter a task title.'; return; }
   if (!payload.dueDate) { $('formError').textContent = 'Please choose a due date.'; return; }
+  setBusy($('saveTaskBtn'), true, 'Saving…');
   try {
     if (id) {
       await api(`/api/tasks/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-      toast('Task updated ✓');
+      toast('Task updated');
     } else {
       await api('/api/tasks', { method: 'POST', body: JSON.stringify(payload) });
-      toast('Task added ✓');
+      toast('Task added');
     }
     closeTaskModal();
     await refreshAll();
   } catch (error) {
     $('formError').textContent = error.message;
-  }
+  } finally { setBusy($('saveTaskBtn'), false); }
 }
 
 async function toggleTask(id) {
   try {
     const updated = await api(`/api/tasks/${id}/toggle`, { method: 'PATCH' });
-    toast(updated.status === 'COMPLETED' ? 'Nice work — task completed 🎉' : 'Marked as pending');
+    toast(updated.status === 'COMPLETED' ? 'Nice work — task completed' : 'Marked as pending');
     await refreshAll();
   } catch (error) {
     toast(error.message);
@@ -676,22 +702,24 @@ function resetSubjectForm() {
 
 async function handleSubjectSubmit(event) {
   event.preventDefault();
+  if ($('saveSubjectBtn').disabled) return;
   const id = $('subjectId').value;
   const payload = { name: $('subjectName').value.trim(), color: $('subjectColor').value };
   if (!payload.name) { $('subjectError').textContent = 'Please enter a subject name.'; return; }
+  setBusy($('saveSubjectBtn'), true, 'Saving…');
   try {
     if (id) {
       await api(`/api/subjects/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-      toast('Subject updated ✓');
+      toast('Subject updated');
     } else {
       await api('/api/subjects', { method: 'POST', body: JSON.stringify(payload) });
-      toast('Subject added ✓');
+      toast('Subject added');
     }
     resetSubjectForm();
     await refreshAll();
   } catch (error) {
     $('subjectError').textContent = error.message;
-  }
+  } finally { setBusy($('saveSubjectBtn'), false); }
 }
 
 async function addSampleTasks() {
@@ -718,7 +746,7 @@ async function addSampleTasks() {
     }
     await refreshAll();
     switchView('dashboard');
-    toast('Sample tasks added — make them yours! 🌱');
+    toast('Sample tasks added — make them yours!');
   } catch (error) {
     toast(error.message);
   }
@@ -741,7 +769,7 @@ function exportTasks() {
   link.download = `studyflow-backup-${todayStr()}.json`;
   link.click();
   URL.revokeObjectURL(url);
-  toast('Backup downloaded ✓');
+  toast('Backup downloaded');
 }
 
 async function importTasks(file) {
@@ -793,7 +821,7 @@ async function importTasks(file) {
       count += 1;
     }
     await refreshAll();
-    toast(`Imported ${count} tasks ✓`);
+    toast(`Imported ${count} tasks`);
   } catch (error) {
     toast(error.message || 'Import failed. Please check the file.');
   }
@@ -801,7 +829,8 @@ async function importTasks(file) {
 
 function applyTheme(theme) {
   document.body.classList.toggle('dark', theme === 'dark');
-  $('themeBtn').textContent = theme === 'dark' ? '☀️ Light mode' : '🌙 Dark mode';
+  $('themeBtn').innerHTML = (theme === 'dark' ? ICONS.sun + ' Light mode' : ICONS.moon + ' Dark mode');
+  const mt = $('moreThemeBtn'); if (mt) mt.innerHTML = (theme === 'dark' ? ICONS.sun + ' Light mode' : ICONS.moon + ' Dark mode');
   try { localStorage.setItem(THEME_KEY, theme); } catch { /* ignore */ }
 }
 
@@ -832,7 +861,7 @@ function bindEvents() {
   document.querySelectorAll('[data-goto]').forEach((btn) => {
     btn.addEventListener('click', () => switchView(btn.dataset.goto));
   });
-  ['addTaskBtn', 'addTaskBtnSide', 'emptyAddBtn'].forEach((id) => {
+  ['addTaskBtn', 'addTaskBtnSide', 'emptyAddBtn', 'fabAddTask'].forEach((id) => {
     $(id).addEventListener('click', () => openTaskModal());
   });
   $('sampleTasksBtn').addEventListener('click', addSampleTasks);
@@ -1031,7 +1060,7 @@ function bindEvents() {
 /* ================= Student + Teacher portal ================= */
 
 function statCard(icon, value, label) {
-  return `<article class="card stat-card"><div class="stat-icon" aria-hidden="true">${icon}</div>
+  return `<article class="card stat-card"><div class="stat-icon" aria-hidden="true">${ICONS[icon] || icon}</div>
     <p class="stat-value">${escapeHtml(value)}</p><p class="stat-label">${escapeHtml(label)}</p></article>`;
 }
 function fmtNum(n) {
@@ -1071,10 +1100,10 @@ function renderStudentPortal() {
   const cgpa = marks.marks.length ? marks.cgpa.toFixed(2) : '—';
   $('cgpaBadge').textContent = `CGPA ${cgpa}`;
   $('studentStats').innerHTML = [
-    statCard('🎓', cgpa, 'Overall CGPA'),
-    statCard('📊', String(marks.marks.length), 'Subjects with marks'),
-    statCard('✅', myAttendance && myAttendance.linked ? `${myAttendance.percent}%` : '—', 'My attendance'),
-    statCard('🗂️', String(documents.length), 'Saved documents')
+    statCard('', cgpa, 'Overall CGPA'),
+    statCard('', String(marks.marks.length), 'Subjects with marks'),
+    statCard('', myAttendance && myAttendance.linked ? `${myAttendance.percent}%` : '—', 'My attendance'),
+    statCard('', String(documents.length), 'Saved documents')
   ].join('');
 
   $('semesterGpas').innerHTML = marks.semesterGpas.length
@@ -1106,7 +1135,7 @@ function renderStudentPortal() {
 
   $('docList').innerHTML = documents.length ? documents.map((d) => `
     <div class="mini-item">
-      <span class="doc-icon" aria-hidden="true">${d.contentType === 'application/pdf' ? '📕' : '🖼️'}</span>
+      <span class="doc-icon" aria-hidden="true">${d.contentType === 'application/pdf' ? '' : ''}</span>
       <div class="grow"><strong>${escapeHtml(d.name)}</strong>
         <small>${(d.sizeBytes / 1024).toFixed(0)} KB · ${formatDate(d.createdAt.slice(0, 10))}</small></div>
       <button class="small-btn" type="button" data-view-doc="${d.id}">View</button>
@@ -1142,7 +1171,7 @@ function renderStudentPortal() {
         : '<span class="pill medium">Pending</span>'}
     ${a.feedback ? `<div class="feedback-box"><strong>Teacher feedback:</strong> ${escapeHtml(a.feedback)}</div>` : ''}
     ${a.submissionText ? `<div class="feedback-box"><strong>Your answer:</strong> ${escapeHtml(a.submissionText)}</div>` : ''}
-    ${a.fileName ? `<div class="muted">📎 ${escapeHtml(a.fileName)}</div>` : ''}
+    ${a.fileName ? `<div class="muted"> ${escapeHtml(a.fileName)}</div>` : ''}
     <form class="submit-box" data-submit-assignment="${a.assignmentId}">
       <label>${a.completed ? 'Update your submission' : 'Your answer'}
         <textarea rows="2" maxlength="5000" placeholder="Write your answer here…" data-submit-text></textarea>
@@ -1182,10 +1211,10 @@ async function handleMarkSubmit(event) {
   try {
     if (id) {
       await api(`/api/student/marks/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-      toast('Marks updated ✓');
+      toast('Marks updated');
     } else {
       await api('/api/student/marks', { method: 'POST', body: JSON.stringify(payload) });
-      toast('Marks added ✓ CGPA updated');
+      toast('Marks added CGPA updated');
     }
     resetMarkForm();
     await loadStudentPortal();
@@ -1214,7 +1243,7 @@ async function handleDocSubmit(event) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Upload failed. Please try again.');
-    toast('Document saved ✓');
+    toast('Document saved');
     $('docForm').reset();
     $('docError').textContent = '';
     await loadStudentPortal();
@@ -1266,10 +1295,10 @@ function renderTeacherPortal() {
   const { overview, roster, attendanceSummary, assignments, teacherMarks } = state.portal;
   if (!overview) return;
   $('teacherStats').innerHTML = [
-    statCard('👥', String(overview.totalStudents), 'Class students'),
-    statCard('✅', overview.totalStudents ? `${overview.averageAttendancePercent}%` : '—', 'Average attendance'),
-    statCard('📝', `${overview.pendingAssignments} / ${overview.totalAssignments}`, 'Assignments pending'),
-    statCard('⚠️', String(overview.lowAttendance.length), 'Students below 75%')
+    statCard('', String(overview.totalStudents), 'Class students'),
+    statCard('', overview.totalStudents ? `${overview.averageAttendancePercent}%` : '—', 'Average attendance'),
+    statCard('', `${overview.pendingAssignments} / ${overview.totalAssignments}`, 'Assignments pending'),
+    statCard('', String(overview.lowAttendance.length), 'Students below 75%')
   ].join('');
 
   $('lowAttendanceBox').innerHTML = overview.lowAttendance.length
@@ -1350,7 +1379,7 @@ function renderTeacherPortal() {
 function renderTeacherExtras() {
   const verified = !state.student || state.student.verified !== false;
   $('teacherVerifiedBadge').innerHTML = verified
-    ? '<span class="badge verified-badge">✅ Verified teacher</span>'
+    ? '<span class="badge verified-badge"> Verified teacher</span>'
     : '<span class="pill medium verified-badge">⏳ Pending verification — an admin will approve your teacher account. You can use all teacher features meanwhile.</span>';
   const classOptions = (selected) => '<option value="">No class</option>' +
     state.portal.teacherClasses.map((c) =>
@@ -1442,7 +1471,7 @@ async function handleAttendanceSubmit(event) {
       method: 'POST', body: JSON.stringify({ date, entries })
     });
     $('attendanceError').textContent = '';
-    toast(`Attendance saved for ${formatDate(date)} ✓`);
+    toast(`Attendance saved for ${formatDate(date)}`);
     await loadTeacherPortal();
   } catch (error) {
     $('attendanceError').textContent = error.message;
@@ -1470,10 +1499,10 @@ async function handleRosterSubmit(event) {
   try {
     if (id) {
       await api(`/api/teacher/roster/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-      toast('Student updated ✓');
+      toast('Student updated');
     } else {
       await api('/api/teacher/roster', { method: 'POST', body: JSON.stringify(payload) });
-      toast('Student added to class ✓');
+      toast('Student added to class');
     }
     resetRosterForm();
     await loadTeacherPortal();
@@ -1504,10 +1533,10 @@ async function handleAssignmentSubmit(event) {
   try {
     if (id) {
       await api(`/api/teacher/assignments/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-      toast('Assignment updated ✓');
+      toast('Assignment updated');
     } else {
       await api('/api/teacher/assignments', { method: 'POST', body: JSON.stringify(payload) });
-      toast('Assignment created ✓');
+      toast('Assignment created');
     }
     resetAssignmentForm();
     await loadTeacherPortal();
@@ -1532,7 +1561,7 @@ async function openSubmissions(assignmentId) {
       <input type="number" min="0" step="0.5" placeholder="Marks" data-sub-marks
         value="${s.marksObtained == null ? '' : s.marksObtained}" aria-label="Marks obtained" />
       ${s.submissionText ? `<div class="feedback-box"><strong>Student answer:</strong> ${escapeHtml(s.submissionText)}</div>` : ''}
-      ${s.fileName ? `<button class="small-btn" type="button" data-sub-file="${s.rosterStudentId}">📎 ${escapeHtml(s.fileName)}</button>` : ''}
+      ${s.fileName ? `<button class="small-btn" type="button" data-sub-file="${s.rosterStudentId}"> ${escapeHtml(s.fileName)}</button>` : ''}
       <label style="flex:1;min-width:200px">Feedback
         <input type="text" maxlength="2000" placeholder="Feedback for the student" data-sub-feedback
           value="${escapeHtml(s.feedback || '')}" />
@@ -1559,7 +1588,7 @@ async function handleSubmissionSubmit(event) {
     await api(`/api/teacher/assignments/${assignmentId}/submissions`, {
       method: 'PUT', body: JSON.stringify({ entries })
     });
-    toast('Submissions saved ✓');
+    toast('Submissions saved');
     await loadTeacherPortal();
     await openSubmissions(assignmentId);
   } catch (error) {
@@ -1592,10 +1621,10 @@ async function handleTeacherMarkSubmit(event) {
   try {
     if (id) {
       await api(`/api/teacher/marks/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-      toast('Marks updated ✓');
+      toast('Marks updated');
     } else {
       await api('/api/teacher/marks', { method: 'POST', body: JSON.stringify(payload) });
-      toast('Marks added ✓');
+      toast('Marks added');
     }
     resetTeacherMarkForm();
     await loadTeacherPortal();
@@ -1684,7 +1713,7 @@ async function loadMonthlyReport() {
         <td data-label="Total">${r.totalDays}</td>
         <td data-label="%">${r.totalDays ? `${r.percent}%` : '—'}</td>
         <td data-label="Warning">${r.lowAttendanceWarning
-          ? '<span class="pill overdue">⚠️ Below 75%</span>' : '<span class="pill low">OK</span>'}</td></tr>`).join('')
+          ? '<span class="pill overdue"> Below 75%</span>' : '<span class="pill low">OK</span>'}</td></tr>`).join('')
       : emptyRow(6, 'No students yet.')}
     </tbody>`;
 }
@@ -1696,7 +1725,7 @@ async function loadMyMonthly() {
     ? '<p class="muted">Join a class or ask your teacher to add your email to see monthly attendance.</p>'
     : `<p><strong>${escapeHtml(data.month)}</strong>: ${data.presentDays}/${data.totalDays} days
         (${data.percent}%) ${data.lowAttendanceWarning
-          ? '<span class="pill overdue">⚠️ Below 75% — be careful!</span>' : ''}</p>
+          ? '<span class="pill overdue"> Below 75% — be careful!</span>' : ''}</p>
        <div class="mini-list">${data.days.map((d) => `
         <div class="mini-item"><div class="grow"><strong>${formatDate(d.date)}</strong>
           <small>Marked by ${escapeHtml(d.teacherName)}</small></div>
@@ -1716,7 +1745,7 @@ async function publishAll(published) {
     await api('/api/teacher/marks/publish-all', {
       method: 'PUT', body: JSON.stringify({ published })
     });
-    toast(published ? 'All marks published ✓ Students notified' : 'All marks hidden from students');
+    toast(published ? 'All marks published Students notified' : 'All marks hidden from students');
     await loadTeacherPortal();
   } catch (e) { toast(e.message); }
 }
@@ -1771,7 +1800,7 @@ function bindPortalEvents() {
         method: 'POST',
         body: JSON.stringify({ code: $('joinClassCode').value.trim().toUpperCase() })
       });
-      toast(`Joined ${joined.name} ✓`);
+      toast(`Joined ${joined.name}`);
       $('joinClassForm').reset();
       $('joinClassError').textContent = '';
       await loadStudentPortal();
@@ -1789,7 +1818,7 @@ function bindPortalEvents() {
           subject: $('classSubject').value.trim() || null
         })
       });
-      toast(`Class created ✓ Joining code: ${created.joinCode}`);
+      toast(`Class created Joining code: ${created.joinCode}`);
       $('classForm').reset();
       $('classError').textContent = '';
       await loadTeacherPortal();
@@ -1808,7 +1837,7 @@ function bindPortalEvents() {
           message: $('announcementMessage').value.trim()
         })
       });
-      toast('Announcement posted ✓ Students notified');
+      toast('Announcement posted Students notified');
       $('announcementForm').reset();
       $('announcementError').textContent = '';
       await loadTeacherPortal();
@@ -1827,7 +1856,7 @@ function bindPortalEvents() {
       });
       state.portal.gradingBands = saved.bands;
       $('gradingError').textContent = '';
-      toast('Grading rules saved ✓ CGPA updated');
+      toast('Grading rules saved CGPA updated');
       await loadStudentPortal();
     } catch (e) { $('gradingError').textContent = e.message; }
   });
@@ -1861,7 +1890,7 @@ function bindPortalEvents() {
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'Submission failed. Please try again.');
-      toast('Assignment submitted ✓');
+      toast('Assignment submitted');
       await loadStudentPortal();
     } catch (e) { toast(e.message); }
   });
@@ -1930,7 +1959,7 @@ function bindPortalEvents() {
         await api(`/api/teacher/marks/${id}/publish`, {
           method: 'PUT', body: JSON.stringify({ published: value === 'true' })
         });
-        toast(value === 'true' ? 'Marks published ✓ Student notified' : 'Marks hidden from student');
+        toast(value === 'true' ? 'Marks published Student notified' : 'Marks hidden from student');
         await loadTeacherPortal();
       } catch (e) { toast(e.message); }
       return;
@@ -1942,7 +1971,7 @@ function bindPortalEvents() {
         await api(`/api/admin/teachers/${id}/verify`, {
           method: 'PUT', body: JSON.stringify({ verified: value === 'true' })
         });
-        toast(value === 'true' ? 'Teacher approved ✓' : 'Teacher marked pending');
+        toast(value === 'true' ? 'Teacher approved' : 'Teacher marked pending');
         await loadAdmin();
       } catch (e) { toast(e.message); }
       return;
@@ -2117,32 +2146,32 @@ function qbGrad(subject) {
 }
 
 function qbReadBadge(p) {
-  if (p.extractionStatus === 'SUCCESS') return '<span class="qb-badge read-ok">📖 AI readable</span>';
-  if (p.extractionStatus === 'PARTIAL') return '<span class="qb-badge read-partial">📖 Partially readable</span>';
-  if (p.extractionStatus === 'FAILED_SCANNED_OR_CORRUPT') return '<span class="qb-badge read-failed">⚠ Scanned/unreadable</span>';
+  if (p.extractionStatus === 'SUCCESS') return '<span class="qb-badge read-ok"> AI readable</span>';
+  if (p.extractionStatus === 'PARTIAL') return '<span class="qb-badge read-partial"> Partially readable</span>';
+  if (p.extractionStatus === 'FAILED_SCANNED_OR_CORRUPT') return '<span class="qb-badge read-failed"> Scanned/unreadable</span>';
   return '';
 }
 
 function qbStatusBadge(item) {
   if (item.status === 'PENDING') return '<span class="qb-badge pending">⏳ Pending approval</span>';
-  if (item.status === 'REJECTED') return '<span class="qb-badge rejected">✕ Rejected</span>';
-  return item.verified ? '<span class="qb-badge">✓ Verified</span>' : '';
+  if (item.status === 'REJECTED') return '<span class="qb-badge rejected"> Rejected</span>';
+  return item.verified ? '<span class="qb-badge"> Verified</span>' : '';
 }
 
 function qbPaperCard(p, mine) {
   const where = p.academicLevel === 'SCHOOL'
-    ? `🏫 School${p.classLevel ? ' · Class ' + p.classLevel : ''}`
-    : `🎓 College${p.course ? ' · ' + escapeHtml(p.course) : ''}${p.semester ? ' · Sem ' + p.semester : ''}${p.department ? ' · ' + escapeHtml(p.department) : ''}`;
+    ? ` School${p.classLevel ? ' · Class ' + p.classLevel : ''}`
+    : ` College${p.course ? ' · ' + escapeHtml(p.course) : ''}${p.semester ? ' · Sem ' + p.semester : ''}${p.department ? ' · ' + escapeHtml(p.department) : ''}`;
   return `<article class="qb-paper-card ${qbGrad(p.subject)}">
     <h3>${escapeHtml(p.title)}</h3>
     <div>${qbStatusBadge(p)} ${qbReadBadge(p)}</div>
     <div class="qb-meta"><strong>${escapeHtml(p.subject)}</strong>${p.subjectCode ? ' (' + escapeHtml(p.subjectCode) + ')' : ''} · ${escapeHtml(p.examType)} · ${p.year}</div>
     <div class="qb-meta">${where}${p.institution ? ' · ' + escapeHtml(p.institution) : ''}</div>
-    <div class="qb-meta">By ${escapeHtml(p.uploadedByName)} · 👁 ${p.viewCount} · ⬇ ${p.downloadCount}</div>
+    <div class="qb-meta">By ${escapeHtml(p.uploadedByName)} · ${p.viewCount} · ⬇ ${p.downloadCount}</div>
     <div class="qb-actions">
-      <button type="button" data-qb-view="${p.id}">👁 View</button>
+      <button type="button" data-qb-view="${p.id}"> View</button>
       <button type="button" data-qb-download="${p.id}">⬇ Download</button>
-      <button type="button" data-qb-read="${p.id}">📖 AI Read</button>
+      <button type="button" data-qb-read="${p.id}"> AI Read</button>
       ${mine ? `<button type="button" class="qb-del" data-qb-delete-paper="${p.id}">Delete</button>` : ''}
     </div>
   </article>`;
@@ -2196,7 +2225,7 @@ async function loadQbPapers() {
   const papers = await api(`/api/question-bank/papers?${params}`);
   $('qbPapers').innerHTML = papers.length
     ? papers.map((p) => qbPaperCard(p, false)).join('')
-    : '<p class="muted">No papers found yet. Upload the first one below! 📄</p>';
+    : '<p class="muted">No papers found yet. Upload the first one below!</p>';
 }
 
 async function loadQbQuestions() {
@@ -2208,7 +2237,7 @@ async function loadQbQuestions() {
   const questions = await api(`/api/question-bank/questions?${params}`);
   $('qbQuestions').innerHTML = questions.length
     ? questions.map((x) => qbQuestionCard(x, false)).join('')
-    : '<p class="muted">No questions yet. Add the first one below! ❓</p>';
+    : '<p class="muted">No questions yet. Add the first one below!</p>';
 }
 
 async function loadQbMine() {
@@ -2226,12 +2255,12 @@ async function loadQbAdmin() {
   const data = await api('/api/question-bank/admin/pending');
   $('qbPendingPapers').innerHTML = data.papers.length
     ? data.papers.map((p) => qbPaperCard(p, false) +
-        `<div class="portal-form-actions"><button class="btn btn-primary" type="button" data-qb-approve-paper="${p.id}">✓ Approve</button><button class="btn btn-danger" type="button" data-qb-reject-paper="${p.id}">✕ Reject</button></div>`).join('')
-    : '<p class="muted">No pending papers. 🎉</p>';
+        `<div class="portal-form-actions"><button class="btn btn-primary" type="button" data-qb-approve-paper="${p.id}"> Approve</button><button class="btn btn-danger" type="button" data-qb-reject-paper="${p.id}"> Reject</button></div>`).join('')
+    : '<p class="muted">No pending papers.</p>';
   $('qbPendingQuestions').innerHTML = data.questions.length
     ? data.questions.map((x) => qbQuestionCard(x, false) +
-        `<div class="portal-form-actions"><button class="btn btn-primary" type="button" data-qb-approve-question="${x.id}">✓ Approve</button><button class="btn btn-danger" type="button" data-qb-reject-question="${x.id}">✕ Reject</button></div>`).join('')
-    : '<p class="muted">No pending questions. 🎉</p>';
+        `<div class="portal-form-actions"><button class="btn btn-primary" type="button" data-qb-approve-question="${x.id}"> Approve</button><button class="btn btn-danger" type="button" data-qb-reject-question="${x.id}"> Reject</button></div>`).join('')
+    : '<p class="muted">No pending questions.</p>';
 }
 
 async function loadQbHistory() {
@@ -2297,9 +2326,9 @@ async function qbOpenReader(id) {
   qbReader.paperId = data.paperId;
   qbReader.questions = data.questions || [];
   $('qbReader').hidden = false;
-  $('qbReaderTitle').textContent = `📖 ${data.title}`;
-  const icon = data.extractionStatus === 'SUCCESS' ? '✅'
-    : data.extractionStatus === 'PARTIAL' ? '⚠️' : '❌';
+  $('qbReaderTitle').textContent = ` ${data.title}`;
+  const icon = data.extractionStatus === 'SUCCESS' ? ''
+    : data.extractionStatus === 'PARTIAL' ? '' : '';
   $('qbReaderStatus').textContent = `${icon} ${data.extractionMessage || ''}`
     + (data.pageEstimate ? ` · ~${data.pageEstimate} page(s)` : '')
     + ` · ${qbReader.questions.length} question(s) detected`;
@@ -2309,8 +2338,8 @@ async function qbOpenReader(id) {
     ? qbReader.questions.map((q, i) => `<article class="qb-question">
         <strong>${escapeHtml(q)}</strong>
         <div class="portal-form-actions">
-          <button class="small-btn" type="button" data-qb-explain="${i}" data-style="short">💡 Explain (short)</button>
-          <button class="small-btn" type="button" data-qb-explain="${i}" data-style="long">📝 Explain (long)</button>
+          <button class="small-btn" type="button" data-qb-explain="${i}" data-style="short"> Explain (short)</button>
+          <button class="small-btn" type="button" data-qb-explain="${i}" data-style="long"> Explain (long)</button>
         </div></article>`).join('')
     : '<p class="muted">No numbered questions detected in the extracted text.</p>';
   $('qbReader').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2371,7 +2400,7 @@ function bindQuestionBank() {
       if (!res.ok) throw new Error(data.error || 'Upload failed.');
       toast(data.status === 'PENDING'
         ? 'Paper uploaded! It will appear after admin approval. ⏳'
-        : 'Paper uploaded and verified ✓');
+        : 'Paper uploaded and verified');
       event.target.reset();
       $('qbUpYear').value = new Date().getFullYear();
       await loadQbPapers();
@@ -2399,7 +2428,7 @@ function bindQuestionBank() {
       });
       toast(data.status === 'PENDING'
         ? 'Question added! It will appear after admin approval. ⏳'
-        : 'Question added and verified ✓');
+        : 'Question added and verified');
       event.target.reset();
       await loadQbQuestions();
     } catch (error) { $('qbQuestionError').textContent = error.message; }
@@ -2445,7 +2474,7 @@ function bindQuestionBank() {
       });
       $('qbQuizResult').hidden = false;
       $('qbQuizResult').innerHTML = aiTextHtml(
-        `🏆 Score: ${result.correct}/${result.total} (${result.percent}%)\n\n` + result.review.join('\n'));
+        ` Score: ${result.correct}/${result.total} (${result.percent}%)\n\n` + result.review.join('\n'));
       $('qbQuizSubmit').hidden = true;
       await loadQbHistory();
     } catch (error) { toast(error.message); }
@@ -2463,8 +2492,8 @@ function bindQuestionBank() {
       const a = await api(`/api/question-bank/papers/${qbReader.paperId}/analysis`);
       const repeated = (a.repeatedTopics || []).map((r) =>
         `• ${r.topic} — appeared in ${r.years.join(', ')} (${r.paperCount} papers)`).join('\n');
-      return { text: `${a.summary}\n\n🎯 Important topics: ${(a.importantTopics || []).join(', ') || 'none detected'}`
-        + `\n\n🔁 Repeated across years (${a.papersCompared} papers compared):\n${repeated || 'Not enough extracted papers yet.'}` };
+      return { text: `${a.summary}\n\n Important topics: ${(a.importantTopics || []).join(', ') || 'none detected'}`
+        + `\n\n Repeated across years (${a.papersCompared} papers compared):\n${repeated || 'Not enough extracted papers yet.'}` };
     }).catch((err) => toast(err.message));
   });
   $('qbReaderGenerate').addEventListener('click', (e) => {
@@ -2481,7 +2510,7 @@ function bindQuestionBank() {
     if (!qbReader.paperId) return;
     try {
       await api(`/api/question-bank/papers/${qbReader.paperId}/extract`, { method: 'POST' });
-      toast('Paper re-read ✓');
+      toast('Paper re-read');
       await qbOpenReader(qbReader.paperId);
       await loadQbPapers();
     } catch (err) { toast(err.message); }
@@ -2553,7 +2582,7 @@ function bindQuestionBank() {
           await api(`/api/question-bank/admin/${kind}/${id}`, {
             method: 'PUT', body: JSON.stringify({ action })
           });
-          toast(action === 'approve' ? 'Approved ✓' : 'Rejected');
+          toast(action === 'approve' ? 'Approved' : 'Rejected');
           await loadQbAdmin();
         } catch (error) { toast(error.message); }
       }

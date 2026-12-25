@@ -88,7 +88,7 @@ public class QuestionBankService {
         p.setSubjectCode(blankToNull(subjectCode));
         p.setExamType(exam);
         p.setYear(yr);
-        p.setFileName(file.getOriginalFilename() == null ? "paper.pdf" : file.getOriginalFilename());
+        p.setFileName(FileNames.sanitize(file.getOriginalFilename(), "paper.pdf"));
         p.setContentType(type);
         p.setSizeBytes(file.getSize());
         try {

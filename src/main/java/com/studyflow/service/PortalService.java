@@ -289,7 +289,7 @@ public class PortalService {
             throw new ApiExceptions.BadRequest("Only image (PNG/JPG/WebP) or PDF files are allowed.");
         }
         String docName = (name != null && !name.isBlank()) ? name.trim()
-                : (file.getOriginalFilename() == null ? "Document" : file.getOriginalFilename());
+                : FileNames.sanitize(file.getOriginalFilename(), "Document");
         if (docName.length() > 150) docName = docName.substring(0, 150);
         try {
             StudentDocument doc = new StudentDocument();
@@ -911,7 +911,7 @@ public class PortalService {
             } catch (IOException e) {
                 throw new ApiExceptions.BadRequest("Could not read the uploaded file. Please try again.");
             }
-            String name = file.getOriginalFilename() == null ? "submission" : file.getOriginalFilename();
+            String name = FileNames.sanitize(file.getOriginalFilename(), "submission");
             sub.setFileName(name.length() > 200 ? name.substring(0, 200) : name);
             sub.setFileContentType(type);
         }

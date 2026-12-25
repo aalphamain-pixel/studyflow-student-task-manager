@@ -80,9 +80,9 @@ public class AuthService {
     @Transactional
     public Dtos.AuthResponse login(Dtos.LoginRequest request) {
         Student student = students.findByEmailIgnoreCase(request.email().trim())
-                .orElseThrow(() -> new ApiExceptions.BadRequest("Invalid email or password."));
+                .orElseThrow(() -> new ApiExceptions.Unauthorized("Invalid email or password."));
         if (!passwordEncoder.matches(request.password(), student.getPasswordHash())) {
-            throw new ApiExceptions.BadRequest("Invalid email or password.");
+            throw new ApiExceptions.Unauthorized("Invalid email or password.");
         }
         if (adminEmail != null && !adminEmail.isBlank()
                 && student.getEmail().equalsIgnoreCase(adminEmail.trim())

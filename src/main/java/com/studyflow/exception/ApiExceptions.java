@@ -24,6 +24,10 @@ public final class ApiExceptions {
         public BadRequest(String message) { super(message); }
     }
 
+    public static class Unauthorized extends RuntimeException {
+        public Unauthorized(String message) { super(message); }
+    }
+
     public static class Forbidden extends RuntimeException {
         public Forbidden(String message) { super(message); }
     }
@@ -43,6 +47,11 @@ public final class ApiExceptions {
         @ExceptionHandler(BadRequest.class)
         ResponseEntity<Map<String, String>> badRequest(BadRequest e) {
             return body(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+
+        @ExceptionHandler(Unauthorized.class)
+        ResponseEntity<Map<String, String>> unauthorized(Unauthorized e) {
+            return body(HttpStatus.UNAUTHORIZED, e.getMessage());
         }
 
         @ExceptionHandler(Forbidden.class)

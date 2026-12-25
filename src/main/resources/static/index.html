@@ -30,8 +30,8 @@
       <p class="muted" id="authSubtitle">Log in to see your tasks, subjects and progress.</p>
 
       <div class="auth-tabs" role="tablist">
-        <button type="button" class="auth-tab active" id="tabLogin">Log in</button>
-        <button type="button" class="auth-tab" id="tabRegister">Create account</button>
+        <button type="button" class="auth-tab active" id="tabLogin" aria-selected="true">Log in</button>
+        <button type="button" class="auth-tab" id="tabRegister" aria-selected="false">Create account</button>
       </div>
 
       <form id="authForm">
@@ -40,8 +40,8 @@
         </label>
         <label id="authRoleRow" hidden>I am a
           <select id="authRole">
-            <option value="STUDENT" selected>🎓 Student</option>
-            <option value="TEACHER">👩‍🏫 Teacher</option>
+            <option value="STUDENT" selected>Student</option>
+            <option value="TEACHER">Teacher</option>
           </select>
         </label>
         <label>Email
@@ -53,8 +53,7 @@
         <p class="form-error" id="authError" role="alert"></p>
         <button class="btn btn-primary btn-block" id="authSubmit" type="submit">Log in</button>
       </form>
-      <p class="hint auth-hint">Your password is stored only as a secure BCrypt hash in MySQL.
-        Each student sees only their own tasks.</p>
+      <p class="hint auth-hint">Your data is private and secure.</p>
     </div>
   </div>
 
@@ -73,18 +72,18 @@
         </div>
       </div>
 
-      <button class="btn btn-primary btn-block" id="addTaskBtnSide" type="button">+ Add new task</button>
+      <button class="btn btn-primary btn-block" id="addTaskBtnSide" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg> Add new task</button>
 
       <nav class="nav">
-        <button class="nav-item active" type="button" data-view="dashboard"><span aria-hidden="true">▦</span> Dashboard</button>
-        <button class="nav-item" type="button" data-view="tasks"><span aria-hidden="true">☰</span> All tasks <span class="nav-count" id="navTaskCount">0</span></button>
-        <button class="nav-item" type="button" data-view="calendar"><span aria-hidden="true">▤</span> Calendar</button>
-        <button class="nav-item" type="button" data-view="progress"><span aria-hidden="true">◔</span> Progress</button>
-        <button class="nav-item" type="button" data-view="ai"><span aria-hidden="true">🤖</span> AI Assistant</button>
-        <button class="nav-item" type="button" data-view="questionbank"><span aria-hidden="true">📚</span> Question Bank</button>
-        <button class="nav-item" type="button" data-view="student" id="navStudent" hidden><span aria-hidden="true">🎓</span> Student</button>
-        <button class="nav-item" type="button" data-view="teacher" id="navTeacher" hidden><span aria-hidden="true">👩‍🏫</span> Teacher</button>
-        <button class="nav-item" type="button" data-view="admin" id="navAdmin" hidden><span aria-hidden="true">🛡️</span> Admin</button>
+        <button class="nav-item active" type="button" data-view="dashboard"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span> Dashboard</button>
+        <button class="nav-item" type="button" data-view="tasks"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></span> All tasks <span class="nav-count" id="navTaskCount">0</span></button>
+        <button class="nav-item" type="button" data-view="calendar"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg></span> Calendar</button>
+        <button class="nav-item" type="button" data-view="progress"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 15v3"/><path d="M12 10v8"/><path d="M17 6v12"/></svg></span> Progress</button>
+        <button class="nav-item" type="button" data-view="ai"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></span> AI Assistant</button>
+        <button class="nav-item" type="button" data-view="questionbank"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span> Question Bank</button>
+        <button class="nav-item" type="button" data-view="student" id="navStudent" hidden><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.5"/><path d="M22 10v6"/></svg></span> Student</button>
+        <button class="nav-item" type="button" data-view="teacher" id="navTeacher" hidden><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="12" x="3" y="3" rx="2"/><path d="M12 15v3"/><path d="M8 21h8"/><path d="m7 9 3 3 5-5"/></svg></span> Teacher</button>
+        <button class="nav-item" type="button" data-view="admin" id="navAdmin" hidden><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span> Admin</button>
       </nav>
 
       <div class="user-chip">
@@ -93,7 +92,7 @@
           <strong id="userName">Student</strong>
           <span id="userEmail"></span>
         </div>
-        <button class="icon-btn" id="logoutBtn" type="button" title="Log out" aria-label="Log out">⏻</button>
+        <button class="icon-btn" id="logoutBtn" type="button" title="Log out" aria-label="Log out"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
       </div>
 
       <div class="sidebar-section">
@@ -105,7 +104,7 @@
       </div>
 
       <div class="sidebar-footer">
-        <button class="btn btn-ghost btn-block" id="themeBtn" type="button">🌙 Dark mode</button>
+        <button class="btn btn-ghost btn-block" id="themeBtn" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg> Dark mode</button>
         <div class="backup-row">
           <button class="btn btn-ghost" id="exportBtn" type="button">Export</button>
           <label class="btn btn-ghost file-label" for="importFile">Import</label>
@@ -124,16 +123,16 @@
         </div>
         <div class="topbar-actions">
           <label class="search-box">
-            <span aria-hidden="true">⌕</span>
+            <span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
             <input id="globalSearch" type="search" placeholder="Search tasks…" aria-label="Search tasks" />
           </label>
-          <button class="icon-btn bell-btn" id="bellBtn" type="button" title="Notifications" aria-label="Notifications">🔔<span class="bell-count" id="bellCount" hidden>0</span></button>
-          <button class="btn btn-primary" id="addTaskBtn" type="button">+ Add task</button>
+          <button class="icon-btn bell-btn" id="bellBtn" type="button" title="Notifications" aria-label="Notifications"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bell-count" id="bellCount" hidden>0</span></button>
+          <button class="btn btn-primary" id="addTaskBtn" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg> Add task</button>
         </div>
       </header>
 
       <article class="card notifications-card" id="notificationsCard" hidden>
-        <div class="card-head"><h2>🔔 Notifications</h2>
+        <div class="card-head"><h2>Notifications</h2>
           <div class="portal-form-actions">
             <button class="btn btn-ghost" id="markAllReadBtn" type="button">Mark all read</button>
             <button class="btn btn-ghost" id="closeNotificationsBtn" type="button">Close</button>
@@ -227,11 +226,11 @@
         <p class="muted result-line" id="resultLine"></p>
         <div id="taskList" class="task-list"></div>
         <div id="emptyState" class="empty card" hidden>
-          <div class="empty-icon" aria-hidden="true">🎉</div>
+          <div class="empty-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></div>
           <h2>No tasks found</h2>
           <p class="muted">Try a different search or filter — or add a new task to get started.</p>
           <div class="empty-actions">
-            <button class="btn btn-primary" id="emptyAddBtn" type="button">+ Add task</button>
+            <button class="btn btn-primary" id="emptyAddBtn" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg> Add task</button>
             <button class="btn btn-ghost" id="sampleTasksBtn" type="button">Add sample tasks</button>
           </div>
         </div>
@@ -296,7 +295,7 @@
       <section class="view" id="view-ai" aria-label="AI Assistant">
         <article class="card ai-card">
           <div class="card-head">
-            <h2>🤖 AI Study Assistant</h2>
+            <h2>AI Study Assistant</h2>
             <span class="badge" id="aiAskBadge" hidden>AI</span>
           </div>
           <p class="muted">Ask any study doubt — Java, DBMS, maths, anything. The AI answers in simple English.</p>
@@ -313,7 +312,7 @@
         <div class="grid-2">
           <article class="card ai-card">
             <div class="card-head">
-              <h2>📅 AI Study Plan</h2>
+              <h2>AI Study Plan</h2>
               <span class="badge" id="aiPlanBadge" hidden>AI</span>
             </div>
             <p class="muted">A day-by-day plan made from your real pending tasks.</p>
@@ -333,7 +332,7 @@
 
           <article class="card ai-card">
             <div class="card-head">
-              <h2>💡 Smart Suggestions</h2>
+              <h2>Smart Suggestions</h2>
               <span class="badge" id="aiTipsBadge" hidden>AI</span>
             </div>
             <p class="muted">Personal tips based on your tasks, subjects and progress.</p>
@@ -351,7 +350,7 @@
 
         <div class="grid-2">
           <article class="card">
-            <div class="card-head"><h2>🏫 My classes</h2></div>
+            <div class="card-head"><h2>My classes</h2></div>
             <p class="muted">Join your teacher's class with the 6-character joining code.</p>
             <form id="joinClassForm" class="portal-form">
               <label>Joining code
@@ -365,14 +364,14 @@
             <div id="myClassesBox" class="mini-list"></div>
           </article>
           <article class="card">
-            <div class="card-head"><h2>📣 Announcements</h2></div>
+            <div class="card-head"><h2>Announcements</h2></div>
             <div id="announcementsBox" class="mini-list"></div>
           </article>
         </div>
 
         <article class="card">
           <div class="card-head">
-            <h2>📊 My marks &amp; CGPA</h2>
+            <h2>My marks &amp; CGPA</h2>
             <span class="badge" id="cgpaBadge">CGPA —</span>
           </div>
           <p class="muted">Add your subject marks. Semester GPA and CGPA are calculated automatically
@@ -405,7 +404,7 @@
           <p class="form-error" id="markError" role="alert"></p>
           <div id="semesterGpas" class="chips"></div>
           <div class="table-wrap"><table class="portal-table" id="marksTable"></table></div>
-          <div class="card-head" style="margin-top:1.2rem"><h2>⚙️ My university grading rules</h2></div>
+          <div class="card-head" style="margin-top:1.2rem"><h2>My university grading rules</h2></div>
           <p class="muted">Set the grade bands your university uses (minimum % → grade points). CGPA uses these rules.</p>
           <div id="gradingBandsBox"></div>
           <p class="form-error" id="gradingError" role="alert"></p>
@@ -417,7 +416,7 @@
 
         <div class="grid-2">
           <article class="card">
-            <div class="card-head"><h2>🗂️ My documents</h2></div>
+            <div class="card-head"><h2>My documents</h2></div>
             <p class="muted">Save marksheet copies, ID card, certificates and other important documents.
               Image (PNG/JPG/WebP) or PDF, maximum 2 MB.</p>
             <form id="docForm" class="portal-form">
@@ -436,7 +435,7 @@
           </article>
 
           <article class="card">
-            <div class="card-head"><h2>✅ My attendance</h2><span class="badge" id="myAttendanceBadge">—</span></div>
+            <div class="card-head"><h2>My attendance</h2><span class="badge" id="myAttendanceBadge">—</span></div>
             <div id="myAttendanceBox"></div>
             <div class="portal-form" style="margin-top:.8rem">
               <label>Monthly report
@@ -447,7 +446,7 @@
               </div>
             </div>
             <div id="myMonthlyBox"></div>
-            <div class="card-head" style="margin-top:1.2rem"><h2>📝 My assignments</h2></div>
+            <div class="card-head" style="margin-top:1.2rem"><h2>My assignments</h2></div>
             <div id="myAssignmentsBox" class="mini-list"></div>
           </article>
         </div>
@@ -459,7 +458,7 @@
         <div class="stats-grid" id="teacherStats"></div>
 
         <article class="card">
-          <div class="card-head"><h2>🏫 My classes &amp; joining codes</h2></div>
+          <div class="card-head"><h2>My classes &amp; joining codes</h2></div>
           <p class="muted">Create a class and share its joining code. Students join from their Student tab.</p>
           <form id="classForm" class="portal-form">
             <label>Class name *
@@ -475,7 +474,7 @@
           <p class="form-error" id="classError" role="alert"></p>
           <div id="teacherClassesBox" class="mini-list"></div>
           <div id="classMembersBox" class="mini-list" style="margin-top:.8rem"></div>
-          <div class="card-head" style="margin-top:1.2rem"><h2>📣 Post announcement</h2></div>
+          <div class="card-head" style="margin-top:1.2rem"><h2>Post announcement</h2></div>
           <form id="announcementForm" class="portal-form">
             <label>Class *
               <select id="announcementClass" required></select>
@@ -495,23 +494,23 @@
         </article>
 
         <article class="card">
-          <div class="card-head"><h2>📈 Class analytics</h2></div>
+          <div class="card-head"><h2>Class analytics</h2></div>
           <div id="analyticsBox"></div>
         </article>
 
         <div class="grid-2">
           <article class="card">
-            <div class="card-head"><h2>⚠️ Low attendance (&lt; 75%)</h2></div>
+            <div class="card-head"><h2>Low attendance (&lt; 75%)</h2></div>
             <div id="lowAttendanceBox" class="mini-list"></div>
           </article>
           <article class="card">
-            <div class="card-head"><h2>🏆 Class toppers</h2></div>
+            <div class="card-head"><h2>Class toppers</h2></div>
             <div id="toppersBox" class="mini-list"></div>
           </article>
         </div>
 
         <article class="card">
-          <div class="card-head"><h2>👥 Class students</h2></div>
+          <div class="card-head"><h2>Class students</h2></div>
           <p class="muted">Add your class students. If you add the student's StudyFlow email,
             the student can see their own attendance and assignments in their Student tab.</p>
           <form id="rosterForm" class="portal-form">
@@ -541,7 +540,7 @@
         </article>
 
         <article class="card">
-          <div class="card-head"><h2>✅ Take attendance</h2></div>
+          <div class="card-head"><h2>Take attendance</h2></div>
           <form id="attendanceForm">
             <div class="portal-form">
               <label>Date
@@ -557,7 +556,7 @@
           </form>
           <div class="card-head" style="margin-top:1.2rem"><h2>Attendance % per student</h2></div>
           <div class="table-wrap"><table class="portal-table" id="attendanceSummaryTable"></table></div>
-          <div class="card-head" style="margin-top:1.2rem"><h2>🗓️ Monthly attendance report</h2></div>
+          <div class="card-head" style="margin-top:1.2rem"><h2>Monthly attendance report</h2></div>
           <div class="portal-form">
             <label>Month
               <input id="monthlyMonth" type="month" />
@@ -570,7 +569,7 @@
         </article>
 
         <article class="card">
-          <div class="card-head"><h2>📝 Assignments</h2></div>
+          <div class="card-head"><h2>Assignments</h2></div>
           <form id="assignmentForm" class="portal-form">
             <input type="hidden" id="assignmentId" />
             <label>Title *
@@ -608,7 +607,7 @@
         </article>
 
         <article class="card">
-          <div class="card-head"><h2>📊 Enter student marks</h2>
+          <div class="card-head"><h2>Enter student marks</h2>
             <div class="portal-form-actions">
               <button class="btn btn-primary" id="publishAllBtn" type="button">Publish all</button>
               <button class="btn btn-ghost" id="unpublishAllBtn" type="button">Unpublish all</button>
@@ -651,15 +650,15 @@
       <!-- ===== QUESTION BANK VIEW (original StudyFlow design) ===== -->
       <section class="view" id="view-questionbank" aria-label="Question Bank">
         <article class="card qb-hero">
-          <div class="card-head"><h2>📚 Question Bank &amp; Previous Year Papers</h2></div>
+          <div class="card-head"><h2>Question Bank &amp; Previous Year Papers</h2></div>
           <p class="muted">Shared papers and practice questions for school (Class 6–12) and college (UG/PG). Teacher uploads are verified ✓. Student uploads appear after admin approval.</p>
           <div class="qb-tabs" role="tablist">
-            <button type="button" class="qb-tab active" data-qb-tab="papers">📄 Papers</button>
-            <button type="button" class="qb-tab" data-qb-tab="questions">❓ Practice</button>
+            <button type="button" class="qb-tab active" data-qb-tab="papers">Papers</button>
+            <button type="button" class="qb-tab" data-qb-tab="questions">Practice</button>
             <button type="button" class="qb-tab" data-qb-tab="quiz">⏱️ Mock Test</button>
-            <button type="button" class="qb-tab" data-qb-tab="ai">🤖 AI Exam Prep</button>
-            <button type="button" class="qb-tab" data-qb-tab="mine">🗂️ My Uploads</button>
-            <button type="button" class="qb-tab" id="qbAdminTab" data-qb-tab="admin" hidden>🛡️ Moderation</button>
+            <button type="button" class="qb-tab" data-qb-tab="ai">AI Exam Prep</button>
+            <button type="button" class="qb-tab" data-qb-tab="mine">My Uploads</button>
+            <button type="button" class="qb-tab" id="qbAdminTab" data-qb-tab="admin" hidden>Moderation</button>
           </div>
         </article>
 
@@ -667,9 +666,9 @@
         <div class="qb-pane" id="qb-pane-papers">
           <article class="card">
             <div class="qb-level-toggle">
-              <button type="button" class="qb-level active" data-qb-level="COLLEGE">🎓 College</button>
-              <button type="button" class="qb-level" data-qb-level="SCHOOL">🏫 School</button>
-              <button type="button" class="qb-level" data-qb-level="">🌐 All</button>
+              <button type="button" class="qb-level active" data-qb-level="COLLEGE">College</button>
+              <button type="button" class="qb-level" data-qb-level="SCHOOL">School</button>
+              <button type="button" class="qb-level" data-qb-level="">All</button>
             </div>
             <div class="form-grid">
               <label>Search<input id="qbSearch" type="search" placeholder="Subject, code, institution…" /></label>
@@ -684,11 +683,11 @@
           </article>
           <div id="qbPapers" class="qb-grid"></div>
           <article class="card qb-reader" id="qbReader" hidden>
-            <div class="card-head"><h2 id="qbReaderTitle">📖 AI PDF Reader</h2>
-              <button class="btn btn-ghost" id="qbReaderClose" type="button">✕ Close</button></div>
+            <div class="card-head"><h2 id="qbReaderTitle">AI PDF Reader</h2>
+              <button class="btn btn-ghost" id="qbReaderClose" type="button">Close</button></div>
             <p class="muted" id="qbReaderStatus"></p>
             <div class="portal-form-actions">
-              <button class="btn btn-primary" id="qbReaderAnalyze" type="button">🧠 AI analysis</button>
+              <button class="btn btn-primary" id="qbReaderAnalyze" type="button">AI analysis</button>
               <select id="qbGenFormat" aria-label="Practice format">
                 <option value="MCQ">MCQ</option><option value="2-MARK">2-mark</option>
                 <option value="5-MARK">5-mark</option><option value="10-MARK">10-mark</option>
@@ -699,8 +698,8 @@
                 <option value="easy">Easy</option><option value="medium" selected>Medium</option>
                 <option value="hard">Hard</option>
               </select>
-              <button class="btn btn-ghost" id="qbReaderGenerate" type="button">✍️ Generate practice</button>
-              <button class="btn btn-ghost" id="qbReaderReextract" type="button">🔄 Re-read PDF</button>
+              <button class="btn btn-ghost" id="qbReaderGenerate" type="button">Generate practice</button>
+              <button class="btn btn-ghost" id="qbReaderReextract" type="button">Re-read PDF</button>
             </div>
             <div id="qbReaderOutput" class="ai-output" hidden></div>
             <h3>Extracted questions</h3>
@@ -745,7 +744,7 @@
           </article>
           <div id="qbQuestions" class="mini-list"></div>
           <article class="card">
-            <div class="card-head"><h2>➕ Add a practice question</h2></div>
+            <div class="card-head"><h2>Add a practice question</h2></div>
             <form id="qbQuestionForm" class="portal-form">
               <div class="form-grid">
                 <label>Subject *<input id="qbAddSubject" type="text" maxlength="100" required /></label>
@@ -781,14 +780,14 @@
             <div class="portal-form-actions"><button class="btn btn-primary" id="qbQuizSubmit" type="button" hidden>Submit answers</button></div>
             <div id="qbQuizResult" class="ai-output" hidden></div>
           </article>
-          <article class="card"><div class="card-head"><h2>🏆 My attempt history</h2></div><div id="qbQuizHistory" class="mini-list"></div></article>
+          <article class="card"><div class="card-head"><h2>My attempt history</h2></div><div id="qbQuizHistory" class="mini-list"></div></article>
         </div>
 
         <!-- AI exam prep -->
         <div class="qb-pane" id="qb-pane-ai" hidden>
           <article class="card ai-card">
-            <div class="card-head"><h2>🤖 AI Exam Preparation</h2><span class="badge" id="qbAiBadge" hidden>AI</span></div>
-            <p class="muted">AI reads uploaded PDF papers (tap 📖 AI Read on any paper), uses real question-bank data, and explains questions in simple English. Scanned/image PDFs cannot be read yet (no OCR). More doubt help in the <button class="link-btn" type="button" data-goto="ai">AI Assistant</button>.</p>
+            <div class="card-head"><h2>AI Exam Preparation</h2><span class="badge" id="qbAiBadge" hidden>AI</span></div>
+            <p class="muted">AI reads uploaded PDF papers (tap AI Read on any paper), uses real question-bank data, and explains questions in simple English. Scanned/image PDFs cannot be read yet (no OCR). More doubt help in the <button class="link-btn" type="button" data-goto="ai">AI Assistant</button>.</p>
             <div class="form-grid">
               <label>Subject *<input id="qbAiSubject" type="text" maxlength="100" placeholder="e.g. DBMS" /></label>
               <label>Topic<input id="qbAiTopic" type="text" maxlength="500" placeholder="e.g. Normalization" /></label>
@@ -801,7 +800,7 @@
               <button class="btn btn-ghost" id="qbAiRepeated" type="button">Repeated topics</button>
               <button class="btn btn-ghost" id="qbAiMock" type="button">AI mock test</button>
               <button class="btn btn-ghost" id="qbAiExplain" type="button">Explain question</button>
-              <button class="btn btn-ghost" id="qbAiWeak" type="button">🎯 My weak topics &amp; revision plan</button>
+              <button class="btn btn-ghost" id="qbAiWeak" type="button">My weak topics &amp; revision plan</button>
             </div>
             <div id="qbAiOutput" class="ai-output" hidden></div>
           </article>
@@ -809,21 +808,21 @@
 
         <!-- My uploads -->
         <div class="qb-pane" id="qb-pane-mine" hidden>
-          <article class="card"><div class="card-head"><h2>🗂️ My papers</h2></div><div id="qbMyPapers" class="qb-grid"></div></article>
-          <article class="card"><div class="card-head"><h2>❓ My questions</h2></div><div id="qbMyQuestions" class="mini-list"></div></article>
+          <article class="card"><div class="card-head"><h2>My papers</h2></div><div id="qbMyPapers" class="qb-grid"></div></article>
+          <article class="card"><div class="card-head"><h2>My questions</h2></div><div id="qbMyQuestions" class="mini-list"></div></article>
         </div>
 
         <!-- Admin moderation -->
         <div class="qb-pane" id="qb-pane-admin" hidden>
-          <article class="card"><div class="card-head"><h2>🛡️ Pending papers</h2></div><div id="qbPendingPapers" class="qb-grid"></div></article>
-          <article class="card"><div class="card-head"><h2>🛡️ Pending questions</h2></div><div id="qbPendingQuestions" class="mini-list"></div></article>
+          <article class="card"><div class="card-head"><h2>Pending papers</h2></div><div id="qbPendingPapers" class="qb-grid"></div></article>
+          <article class="card"><div class="card-head"><h2>Pending questions</h2></div><div id="qbPendingQuestions" class="mini-list"></div></article>
         </div>
       </section>
 
       <!-- ===== ADMIN VIEW ===== -->
       <section class="view" id="view-admin" aria-label="Admin">
         <article class="card">
-          <div class="card-head"><h2>🛡️ Teacher verification</h2></div>
+          <div class="card-head"><h2>Teacher verification</h2></div>
           <p class="muted">Approve teacher accounts. Unverified teachers see a "pending verification" badge.</p>
           <div id="adminTeachersBox" class="mini-list"></div>
         </article>
@@ -831,25 +830,26 @@
     </main>
   </div>
 
+  <button class="fab" id="fabAddTask" type="button" aria-label="Add task"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
   <!-- ============ MOBILE BOTTOM NAV ============ -->
   <nav class="bottom-nav" id="bottomNav" aria-label="Mobile navigation" hidden>
-    <button type="button" data-bottom-view="dashboard"><span aria-hidden="true">▦</span>Home</button>
-    <button type="button" data-bottom-view="tasks"><span aria-hidden="true">☰</span>Tasks</button>
-    <button type="button" data-bottom-view="student" id="bottomStudent" hidden><span aria-hidden="true">🎓</span>Student</button>
-    <button type="button" data-bottom-view="teacher" id="bottomTeacher" hidden><span aria-hidden="true">👩‍🏫</span>Teacher</button>
-    <button type="button" data-bottom-view="admin" id="bottomAdmin" hidden><span aria-hidden="true">🛡️</span>Admin</button>
-    <button type="button" data-bottom-view="ai"><span aria-hidden="true">🤖</span>AI</button>
-    <button type="button" id="bottomMoreBtn"><span aria-hidden="true">•••</span>More</button>
+    <button type="button" data-bottom-view="dashboard"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span>Home</button>
+    <button type="button" data-bottom-view="tasks"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></span>Tasks</button>
+    <button type="button" data-bottom-view="student" id="bottomStudent" hidden><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.5"/><path d="M22 10v6"/></svg></span>Student</button>
+    <button type="button" data-bottom-view="teacher" id="bottomTeacher" hidden><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="12" x="3" y="3" rx="2"/><path d="M12 15v3"/><path d="M8 21h8"/><path d="m7 9 3 3 5-5"/></svg></span>Teacher</button>
+    <button type="button" data-bottom-view="admin" id="bottomAdmin" hidden><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>Admin</button>
+    <button type="button" data-bottom-view="ai"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></span>AI</button>
+    <button type="button" id="bottomMoreBtn"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></span>More</button>
   </nav>
   <div class="more-sheet-backdrop" id="moreBackdrop" hidden>
     <div class="more-sheet" role="dialog" aria-label="More options">
-      <button type="button" data-more-view="questionbank">📚 Question Bank &amp; Papers</button>
-      <button type="button" data-more-view="calendar">▤ Calendar</button>
-      <button type="button" data-more-view="progress">◔ Progress</button>
-      <button type="button" id="moreSubjectsBtn">📚 Subjects</button>
-      <button type="button" id="moreThemeBtn">🌙 Dark / light mode</button>
-      <button type="button" id="moreExportBtn">⬇ Export tasks</button>
-      <button type="button" id="moreLogoutBtn">⏻ Log out</button>
+      <button type="button" data-more-view="questionbank"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg> Question Bank &amp; Papers</button>
+      <button type="button" data-more-view="calendar"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg> Calendar</button>
+      <button type="button" data-more-view="progress"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 15v3"/><path d="M12 10v8"/><path d="M17 6v12"/></svg> Progress</button>
+      <button type="button" id="moreSubjectsBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg> Subjects</button>
+      <button type="button" id="moreThemeBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg> Dark / light mode</button>
+      <button type="button" id="moreExportBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg> Export tasks</button>
+      <button type="button" id="moreLogoutBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg> Log out</button>
       <button type="button" id="moreCloseBtn">Close</button>
     </div>
   </div>

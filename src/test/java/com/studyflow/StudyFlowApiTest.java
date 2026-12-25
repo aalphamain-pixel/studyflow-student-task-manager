@@ -96,7 +96,7 @@ class StudyFlowApiTest {
                         .content("""
                                 {"email":"%s","password":"wrong-password"}
                                 """.formatted(email)))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnauthorized());
 
         mvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
