@@ -1,0 +1,178 @@
+package com.studyflow.controller;
+
+import com.studyflow.dto.Dtos;
+import com.studyflow.security.JwtAuthFilter;
+import com.studyflow.service.QuestionBankService;
+import jakarta.validation.Valid;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+import java.util.Map;
+
+/** Question Bank & Previous Year Papers — all roles; moderation is admin-only. */
+@RestController
+@RequestMapping("/api/question-bank")
+public class QuestionBankController {
+
+    private final QuestionBankService bank;
+
+    public QuestionBankController(QuestionBankService bank) {
+        this.bank = bank;
+    }
+
+    private Long me() {
+        return JwtAuthFilter.currentStudentId();
+    }
+
+    /* Papers */
+    @GetMapping("/papers")
+    public List<Dtos.PaperDto> papers(@RequestParam(required = false) String q,
+                                      @RequestParam(required = false) String level,
+                                      @RequestParam(required = false) Integer classLevel,
+                                      @RequestParam(required = false) String department,
+                                      @RequestParam(required = false) Integer semester,
+                                      @RequestParam(required = false) String examType,
+                                      @RequestParam(required = false) Integer year,
+                                      @RequestParam(required = false) String subject,
+                                      @RequestParam(required = false) String sort) {
+        return bank.searchPapers(me(), q, level, classLevel, department, semester,
+                examType, year, subject, sort);
+    }
+
+    @PostMapping(value = "/papers", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Dtos.PaperDto> uploadPaper(
+            @RequestParam MultipartFile file,
+            @RequestParam(required = false) String title,
+            @RequestParam String academicLevel,
+            @RequestParam(required = false) String institution,
+            @RequestParam(required = false) String department,
+            @RequestParam(required = false) Integer classLevel,
+            @RequestParam(required = false) String course,
+            @RequestParam(required = false) Integer semester,
+            @RequestParam String subject,
+            @RequestParam(required = false) String subjectCode,
+            @RequestParam(required = false) String examType,
+            @RequestParam(required = false) Integer year) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(bank.uploadPaper(me(), file, title,
+                academicLevel, institution, department, classLevel, course, semester,
+                subject, subjectCode, examType, year));
+    }
+
+    @GetMapping("/papers/mine")
+    public List<Dtos.PaperDto> myPapers() {
+        return bank.myPapers(me());
+    }
+
+    @GetMapping("/papers/{id}/view")
+    public ResponseEntity<byte[]> viewPaper(@PathVariable Long id) {
+        return fileResponse(bank.paperFile(me(), id, false), false);
+    }
+
+    @GetMapping("/papers/{id}/download")
+    public ResponseEntity<byte[]> downloadPaper(@PathVariable Long id) {
+        return fileResponse(bank.paperFile(me(), id, true), true);
+    }
+
+    @DeleteMapping("/papers/{id}")
+    public ResponseEntity<Void> deletePaper(@PathVariable Long id) {
+        bank.deletePaper(me(), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    private ResponseEntity<byte[]> fileResponse(QuestionBankService.PaperFile f, boolean download) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(f.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        (download ? "attachment" : "inline") + "; filename=\"" + f.fileName() + "\"")
+                .body(f.data());
+    }
+
+    /* Practice questions */
+    @GetMapping("/questions")
+    public List<Dtos.BankQuestionDto> questions(@RequestParam(required = false) String q,
+                                                @RequestParam(required = false) String level,
+                                                @RequestParam(required = false) String subject,
+                                                @RequestParam(required = false) String topic,
+                                                @RequestParam(required = false) String difficulty,
+                                                @RequestParam(required = false) String type,
+                                                @RequestParam(required = false) Integer year,
+                                                @RequestParam(required = false) Integer classLevel,
+                                                @RequestParam(required = false) Integer semester) {
+        return bank.searchQuestions(me(), q, level, subject, topic, difficulty, type,
+                year, classLevel, semester);
+    }
+
+    @PostMapping("/questions")
+    public ResponseEntity<Dtos.BankQuestionDto> addQuestion(
+            @Valid @RequestBody Dtos.BankQuestionRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(bank.addQuestion(me(), request));
+    }
+
+    @GetMapping("/questions/mine")
+    public List<Dtos.BankQuestionDto> myQuestions() {
+        return bank.myQuestions(me());
+    }
+
+    @DeleteMapping("/questions/{id}")
+    public ResponseEntity<Void> deleteQuestion(@PathVariable Long id) {
+        bank.deleteQuestion(me(), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /* Quiz */
+    @PostMapping("/quiz/start")
+    public List<Dtos.BankQuestionDto> startQuiz(@RequestBody Dtos.QuizStartRequest request) {
+        return bank.startQuiz(me(), request);
+    }
+
+    @PostMapping("/quiz/submit")
+    public Dtos.QuizResultDto submitQuiz(@RequestBody Dtos.QuizSubmitRequest request) {
+        return bank.submitQuiz(me(), request);
+    }
+
+    @GetMapping("/quiz/history")
+    public List<Dtos.QuizAttemptDto> quizHistory() {
+        return bank.quizHistory(me());
+    }
+
+    /* Admin moderation */
+    @GetMapping("/admin/pending")
+    public Map<String, Object> pending() {
+        return bank.pendingForAdmin(me());
+    }
+
+    @PutMapping("/admin/papers/{id}")
+    public Dtos.PaperDto moderatePaper(@PathVariable Long id,
+                                       @Valid @RequestBody Dtos.ModerationRequest request) {
+        return bank.moderatePaper(me(), id, request.action());
+    }
+
+    @PutMapping("/admin/questions/{id}")
+    public Dtos.BankQuestionDto moderateQuestion(@PathVariable Long id,
+                                                 @Valid @RequestBody Dtos.ModerationRequest request) {
+        return bank.moderateQuestion(me(), id, request.action());
+    }
+
+    /* AI exam prep */
+    @PostMapping("/ai/practice-questions")
+    public Dtos.AiExamPrepResponse aiPractice(@Valid @RequestBody Dtos.AiExamPrepRequest request) {
+        return bank.aiPracticeQuestions(me(), request);
+    }
+
+    @PostMapping("/ai/explain")
+    public Dtos.AiExamPrepResponse aiExplain(@Valid @RequestBody Dtos.AiExamPrepRequest request) {
+        return bank.aiExplain(me(), request);
+    }
+
+    @PostMapping("/ai/repeated-topics")
+    public Dtos.AiExamPrepResponse aiRepeated(@Valid @RequestBody Dtos.AiExamPrepRequest request) {
+        return bank.aiRepeatedTopics(me(), request);
+    }
+
+    @PostMapping("/ai/mock-test")
+    public Dtos.AiExamPrepResponse aiMock(@Valid @RequestBody Dtos.AiExamPrepRequest request) {
+        return bank.aiMockTest(me(), request);
+    }
+}

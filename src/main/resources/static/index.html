@@ -81,6 +81,7 @@
         <button class="nav-item" type="button" data-view="calendar"><span aria-hidden="true">▤</span> Calendar</button>
         <button class="nav-item" type="button" data-view="progress"><span aria-hidden="true">◔</span> Progress</button>
         <button class="nav-item" type="button" data-view="ai"><span aria-hidden="true">🤖</span> AI Assistant</button>
+        <button class="nav-item" type="button" data-view="questionbank"><span aria-hidden="true">📚</span> Question Bank</button>
         <button class="nav-item" type="button" data-view="student" id="navStudent" hidden><span aria-hidden="true">🎓</span> Student</button>
         <button class="nav-item" type="button" data-view="teacher" id="navTeacher" hidden><span aria-hidden="true">👩‍🏫</span> Teacher</button>
         <button class="nav-item" type="button" data-view="admin" id="navAdmin" hidden><span aria-hidden="true">🛡️</span> Admin</button>
@@ -646,6 +647,152 @@
           <div class="table-wrap"><table class="portal-table" id="teacherMarksTable"></table></div>
         </article>
       </section>
+
+      <!-- ===== QUESTION BANK VIEW (original StudyFlow design) ===== -->
+      <section class="view" id="view-questionbank" aria-label="Question Bank">
+        <article class="card qb-hero">
+          <div class="card-head"><h2>📚 Question Bank &amp; Previous Year Papers</h2></div>
+          <p class="muted">Shared papers and practice questions for school (Class 6–12) and college (UG/PG). Teacher uploads are verified ✓. Student uploads appear after admin approval.</p>
+          <div class="qb-tabs" role="tablist">
+            <button type="button" class="qb-tab active" data-qb-tab="papers">📄 Papers</button>
+            <button type="button" class="qb-tab" data-qb-tab="questions">❓ Practice</button>
+            <button type="button" class="qb-tab" data-qb-tab="quiz">⏱️ Mock Test</button>
+            <button type="button" class="qb-tab" data-qb-tab="ai">🤖 AI Exam Prep</button>
+            <button type="button" class="qb-tab" data-qb-tab="mine">🗂️ My Uploads</button>
+            <button type="button" class="qb-tab" id="qbAdminTab" data-qb-tab="admin" hidden>🛡️ Moderation</button>
+          </div>
+        </article>
+
+        <!-- Papers -->
+        <div class="qb-pane" id="qb-pane-papers">
+          <article class="card">
+            <div class="qb-level-toggle">
+              <button type="button" class="qb-level active" data-qb-level="COLLEGE">🎓 College</button>
+              <button type="button" class="qb-level" data-qb-level="SCHOOL">🏫 School</button>
+              <button type="button" class="qb-level" data-qb-level="">🌐 All</button>
+            </div>
+            <div class="form-grid">
+              <label>Search<input id="qbSearch" type="search" placeholder="Subject, code, institution…" /></label>
+              <label>Sort<select id="qbSort"><option value="recent">Recently uploaded</option><option value="popular">Most popular</option></select></label>
+              <label data-qb-school>Class<select id="qbClass"><option value="">All classes</option></select></label>
+              <label data-qb-college>Department<input id="qbDept" type="text" placeholder="e.g. CSE" /></label>
+              <label data-qb-college>Semester<select id="qbSem"><option value="">All semesters</option></select></label>
+              <label>Exam type<select id="qbExamType"><option value="">All types</option><option value="TERM">Term</option><option value="MIDTERM">Midterm</option><option value="ANNUAL">Annual</option><option value="MODEL">Model</option><option value="INTERNAL">Internal</option><option value="UNIVERSITY">University</option><option value="OTHER">Other</option></select></label>
+              <label>Year<input id="qbYear" type="number" min="1990" max="2100" placeholder="e.g. 2025" /></label>
+            </div>
+            <div class="portal-form-actions"><button class="btn btn-primary" id="qbSearchBtn" type="button">Search papers</button></div>
+          </article>
+          <div id="qbPapers" class="qb-grid"></div>
+          <article class="card">
+            <div class="card-head"><h2>⬆ Upload a question paper</h2></div>
+            <form id="qbUploadForm" class="portal-form">
+              <div class="form-grid">
+                <label>Title<input id="qbUpTitle" type="text" maxlength="200" placeholder="e.g. DBMS University Exam" /></label>
+                <label>Subject *<input id="qbUpSubject" type="text" maxlength="100" required placeholder="e.g. DBMS" /></label>
+                <label>Subject code<input id="qbUpCode" type="text" maxlength="40" placeholder="e.g. CS3451" /></label>
+                <label>Institution<input id="qbUpInstitution" type="text" maxlength="150" placeholder="College / school name" /></label>
+                <label>Level<select id="qbUpLevel"><option value="COLLEGE">College</option><option value="SCHOOL">School</option></select></label>
+                <label data-qb-up-school hidden>Class (6–12)<input id="qbUpClass" type="number" min="6" max="12" /></label>
+                <label data-qb-up-college>Department<input id="qbUpDept" type="text" maxlength="100" placeholder="e.g. CSE" /></label>
+                <label data-qb-up-college>Course<select id="qbUpCourse"><option value="UG">UG</option><option value="PG">PG</option></select></label>
+                <label data-qb-up-college>Semester<input id="qbUpSem" type="number" min="1" max="12" /></label>
+                <label>Exam type<select id="qbUpExamType"><option value="UNIVERSITY">University</option><option value="INTERNAL">Internal</option><option value="TERM">Term</option><option value="MIDTERM">Midterm</option><option value="ANNUAL">Annual</option><option value="MODEL">Model</option><option value="OTHER">Other</option></select></label>
+                <label>Year *<input id="qbUpYear" type="number" min="1990" max="2100" required /></label>
+                <label>PDF / image (max 5 MB) *<input id="qbUpFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required /></label>
+              </div>
+              <p class="form-error" id="qbUploadError" role="alert"></p>
+              <div class="portal-form-actions"><button class="btn btn-primary" type="submit">Upload paper</button></div>
+            </form>
+          </article>
+        </div>
+
+        <!-- Practice questions -->
+        <div class="qb-pane" id="qb-pane-questions" hidden>
+          <article class="card">
+            <div class="form-grid">
+              <label>Search<input id="qbQSearch" type="search" placeholder="Question, subject, topic…" /></label>
+              <label>Subject<input id="qbQSubject" type="text" placeholder="e.g. Java" /></label>
+              <label>Difficulty<select id="qbQDifficulty"><option value="">All</option><option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option></select></label>
+              <label>Type<select id="qbQType"><option value="">All</option><option value="MCQ">MCQ</option><option value="SHORT">Short</option><option value="LONG">Long</option></select></label>
+            </div>
+            <div class="portal-form-actions"><button class="btn btn-primary" id="qbQSearchBtn" type="button">Search questions</button></div>
+          </article>
+          <div id="qbQuestions" class="mini-list"></div>
+          <article class="card">
+            <div class="card-head"><h2>➕ Add a practice question</h2></div>
+            <form id="qbQuestionForm" class="portal-form">
+              <div class="form-grid">
+                <label>Subject *<input id="qbAddSubject" type="text" maxlength="100" required /></label>
+                <label>Topic<input id="qbAddTopic" type="text" maxlength="150" /></label>
+                <label>Level<select id="qbAddLevel"><option value="COLLEGE">College</option><option value="SCHOOL">School</option></select></label>
+                <label>Difficulty<select id="qbAddDifficulty"><option value="EASY">Easy</option><option value="MEDIUM" selected>Medium</option><option value="HARD">Hard</option></select></label>
+                <label>Type<select id="qbAddType"><option value="MCQ">MCQ</option><option value="SHORT">Short</option><option value="LONG">Long</option></select></label>
+                <label>Year<input id="qbAddYear" type="number" min="1990" max="2100" /></label>
+              </div>
+              <label>Question *<textarea id="qbAddText" rows="3" maxlength="4000" required></textarea></label>
+              <label>Options (MCQ — one per line)<textarea id="qbAddOptions" rows="4" placeholder="Option A&#10;Option B&#10;Option C&#10;Option D"></textarea></label>
+              <div class="form-grid">
+                <label>Correct answer<input id="qbAddAnswer" type="text" maxlength="2000" /></label>
+                <label>Explanation<input id="qbAddExplanation" type="text" maxlength="4000" /></label>
+              </div>
+              <p class="form-error" id="qbQuestionError" role="alert"></p>
+              <div class="portal-form-actions"><button class="btn btn-primary" type="submit">Add question</button></div>
+            </form>
+          </article>
+        </div>
+
+        <!-- Mock test -->
+        <div class="qb-pane" id="qb-pane-quiz" hidden>
+          <article class="card">
+            <div class="card-head"><h2>⏱️ Mock Test (MCQ practice)</h2></div>
+            <div class="form-grid">
+              <label>Subject (blank = all)<input id="qbQuizSubject" type="text" /></label>
+              <label>Difficulty<select id="qbQuizDifficulty"><option value="">All</option><option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option></select></label>
+              <label>Questions<input id="qbQuizCount" type="number" min="1" max="50" value="10" /></label>
+            </div>
+            <div class="portal-form-actions"><button class="btn btn-primary" id="qbQuizStart" type="button">Start mock test</button></div>
+            <div id="qbQuizBox" class="mini-list"></div>
+            <div class="portal-form-actions"><button class="btn btn-primary" id="qbQuizSubmit" type="button" hidden>Submit answers</button></div>
+            <div id="qbQuizResult" class="ai-output" hidden></div>
+          </article>
+          <article class="card"><div class="card-head"><h2>🏆 My attempt history</h2></div><div id="qbQuizHistory" class="mini-list"></div></article>
+        </div>
+
+        <!-- AI exam prep -->
+        <div class="qb-pane" id="qb-pane-ai" hidden>
+          <article class="card ai-card">
+            <div class="card-head"><h2>🤖 AI Exam Preparation</h2><span class="badge" id="qbAiBadge" hidden>AI</span></div>
+            <p class="muted">AI uses subject/topic details and real question-bank data. (PDF text reading is not available yet — paste a question below to get it explained.) More doubt help in the <button class="link-btn" type="button" data-goto="ai">AI Assistant</button>.</p>
+            <div class="form-grid">
+              <label>Subject *<input id="qbAiSubject" type="text" maxlength="100" placeholder="e.g. DBMS" /></label>
+              <label>Topic<input id="qbAiTopic" type="text" maxlength="500" placeholder="e.g. Normalization" /></label>
+              <label>Semester<input id="qbAiSem" type="number" min="1" max="12" /></label>
+              <label>Class (school)<input id="qbAiClass" type="number" min="6" max="12" /></label>
+            </div>
+            <label>Question to explain<textarea id="qbAiQuestion" rows="3" maxlength="2000" placeholder="Paste any exam question here…"></textarea></label>
+            <div class="portal-form-actions">
+              <button class="btn btn-primary" id="qbAiPractice" type="button">Generate practice questions</button>
+              <button class="btn btn-ghost" id="qbAiRepeated" type="button">Repeated topics</button>
+              <button class="btn btn-ghost" id="qbAiMock" type="button">AI mock test</button>
+              <button class="btn btn-ghost" id="qbAiExplain" type="button">Explain question</button>
+            </div>
+            <div id="qbAiOutput" class="ai-output" hidden></div>
+          </article>
+        </div>
+
+        <!-- My uploads -->
+        <div class="qb-pane" id="qb-pane-mine" hidden>
+          <article class="card"><div class="card-head"><h2>🗂️ My papers</h2></div><div id="qbMyPapers" class="qb-grid"></div></article>
+          <article class="card"><div class="card-head"><h2>❓ My questions</h2></div><div id="qbMyQuestions" class="mini-list"></div></article>
+        </div>
+
+        <!-- Admin moderation -->
+        <div class="qb-pane" id="qb-pane-admin" hidden>
+          <article class="card"><div class="card-head"><h2>🛡️ Pending papers</h2></div><div id="qbPendingPapers" class="qb-grid"></div></article>
+          <article class="card"><div class="card-head"><h2>🛡️ Pending questions</h2></div><div id="qbPendingQuestions" class="mini-list"></div></article>
+        </div>
+      </section>
+
       <!-- ===== ADMIN VIEW ===== -->
       <section class="view" id="view-admin" aria-label="Admin">
         <article class="card">
@@ -669,6 +816,7 @@
   </nav>
   <div class="more-sheet-backdrop" id="moreBackdrop" hidden>
     <div class="more-sheet" role="dialog" aria-label="More options">
+      <button type="button" data-more-view="questionbank">📚 Question Bank &amp; Papers</button>
       <button type="button" data-more-view="calendar">▤ Calendar</button>
       <button type="button" data-more-view="progress">◔ Progress</button>
       <button type="button" id="moreSubjectsBtn">📚 Subjects</button>

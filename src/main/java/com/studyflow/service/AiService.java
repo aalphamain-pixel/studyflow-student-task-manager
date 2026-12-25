@@ -150,6 +150,11 @@ public class AiService {
      * One chat completion. Returns empty when no key is configured or the
      * call fails for any reason — callers then use their rule-based fallback.
      */
+    /** Shared entry point for other modules (Question Bank AI exam prep). */
+    public Optional<String> generate(String userPrompt) {
+        return chat(userPrompt);
+    }
+
     private Optional<String> chat(String userPrompt) {
         if (apiKey.isBlank()) {
             return Optional.empty();

@@ -339,4 +339,65 @@ public final class Dtos {
 
     public record VerifyTeacherRequest(boolean verified) {
     }
+
+    /* ---------------- Question Bank & Previous Year Papers ---------------- */
+
+    public record PaperDto(Long id, String title, String academicLevel, String institution,
+                           String department, Integer classLevel, String course, Integer semester,
+                           String subject, String subjectCode, String examType, int year,
+                           String fileName, String contentType, long sizeBytes,
+                           String uploadedByName, Long uploadedById, boolean verified, String status,
+                           long downloadCount, long viewCount, Instant createdAt) {
+    }
+
+    public record BankQuestionRequest(
+            @NotBlank(message = "Please enter the subject") @Size(max = 100) String subject,
+            @Size(max = 150) String topic,
+            @NotBlank(message = "Please choose school or college") String academicLevel,
+            Integer classLevel, Integer semester,
+            @NotBlank(message = "Please choose difficulty") String difficulty,
+            @NotBlank(message = "Please choose question type") String type,
+            @NotBlank(message = "Please enter the question") @Size(max = 4000) String questionText,
+            List<String> options,
+            @Size(max = 2000) String correctAnswer,
+            @Size(max = 4000) String explanation,
+            Integer year) {
+    }
+
+    public record BankQuestionDto(Long id, String subject, String topic, String academicLevel,
+                                  Integer classLevel, Integer semester, String difficulty, String type,
+                                  String questionText, List<String> options, String correctAnswer,
+                                  String explanation, Integer year, String createdByName,
+                                  Long createdById, boolean verified, String status, Instant createdAt) {
+    }
+
+    public record ModerationRequest(@NotBlank(message = "Please choose approve or reject") String action) {
+    }
+
+    public record QuizStartRequest(String subject, String difficulty, Integer count) {
+    }
+
+    public record QuizAnswer(Long questionId, String answer) {
+    }
+
+    public record QuizSubmitRequest(String subject, String difficulty,
+                                    List<QuizAnswer> answers) {
+    }
+
+    public record QuizResultDto(Long attemptId, int total, int correct, double percent,
+                                List<String> review) {
+    }
+
+    public record QuizAttemptDto(Long id, String subject, String difficulty, int total,
+                                 int correct, double percent, Instant createdAt) {
+    }
+
+    public record AiExamPrepRequest(
+            @NotBlank(message = "Please enter the subject") @Size(max = 100) String subject,
+            @Size(max = 500) String topic, Integer semester, Integer classLevel,
+            @Size(max = 2000) String question) {
+    }
+
+    public record AiExamPrepResponse(String text, boolean aiPowered) {
+    }
 }

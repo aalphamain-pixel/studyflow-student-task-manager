@@ -66,7 +66,7 @@ public final class ApiExceptions {
         @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
         ResponseEntity<Map<String, String>> tooLarge(
                 org.springframework.web.multipart.MaxUploadSizeExceededException e) {
-            return body(HttpStatus.BAD_REQUEST, "File is too large. Please upload a file under 2 MB.");
+            return body(HttpStatus.BAD_REQUEST, "File is too large. Please upload a file under 5 MB.");
         }
 
         @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)

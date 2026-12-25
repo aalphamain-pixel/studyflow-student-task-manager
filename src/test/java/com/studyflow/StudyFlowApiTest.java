@@ -52,6 +52,19 @@ class StudyFlowApiTest {
         return json.readTree(result.getResponse().getContentAsString());
     }
 
+
+    /** Admin account shared across tests: register once, then log in. */
+    private String adminToken() throws Exception {
+        MvcResult login = mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"admin@studyflow.test\",\"password\":\"password123\"}"))
+                .andReturn();
+        if (login.getResponse().getStatus() == 200) {
+            return json.readTree(login.getResponse().getContentAsString()).get("token").asText();
+        }
+        return register("admin@studyflow.test").get("token").asText();
+    }
+
     @Test
     void protectedEndpointsRequireLogin() throws Exception {
         mvc.perform(get("/api/tasks")).andExpect(status().isUnauthorized());
@@ -732,7 +745,7 @@ class StudyFlowApiTest {
                 .andExpect(status().isNotFound());
 
         // Admin approves the teacher
-        String adminAuth = "Bearer " + register("admin@studyflow.test").get("token").asText();
+        String adminAuth = "Bearer " + adminToken();
         mvc.perform(get("/api/auth/me").header("Authorization", adminAuth))
                 .andExpect(jsonPath("$.role").value("ADMIN"));
         mvc.perform(get("/api/admin/teachers").header("Authorization", adminAuth))
@@ -893,13 +906,7 @@ class StudyFlowApiTest {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/admin/backup")).andExpect(status().isUnauthorized());
 
-        // Admin may already exist from an earlier test: log in instead of registering
-        MvcResult adminLogin = mvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"admin@studyflow.test\",\"password\":\"password123\"}"))
-                .andExpect(status().isOk()).andReturn();
-        String adminAuth = "Bearer " + json.readTree(adminLogin.getResponse().getContentAsString())
-                .get("token").asText();
+        String adminAuth = "Bearer " + adminToken();
         MvcResult backup = mvc.perform(get("/api/admin/backup")
                         .header("Authorization", adminAuth))
                 .andExpect(status().isOk())
@@ -937,5 +944,151 @@ class StudyFlowApiTest {
         JsonNode node = json.readTree(result.getResponse().getContentAsString());
         assertThat(node.get("title").asText()).isEqualTo(title);
         return node.get("id").asLong();
+    }
+
+    @Test
+    void questionBankPapersModerationQuizAndAiFallback() throws Exception {
+        String studentAuth = "Bearer " + register(uniqueEmail()).get("token").asText();
+        String teacherAuth = "Bearer " + registerWithRole(uniqueEmail(), "TEACHER")
+                .get("token").asText();
+        String adminAuth = "Bearer " + adminToken();
+
+        // Anonymous blocked
+        mvc.perform(get("/api/question-bank/papers")).andExpect(status().isUnauthorized());
+
+        // Teacher uploads paper -> verified + approved instantly
+        MockMultipartFile pdf = new MockMultipartFile("file", "dbms-2025.pdf",
+                "application/pdf", "%PDF-1.4 fake".getBytes());
+        MvcResult teacherPaper = mvc.perform(multipart("/api/question-bank/papers").file(pdf)
+                        .param("title", "DBMS University 2025").param("academicLevel", "COLLEGE")
+                        .param("department", "CSE").param("semester", "5").param("subject", "DBMS")
+                        .param("subjectCode", "CS3451").param("examType", "UNIVERSITY")
+                        .param("year", "2025").header("Authorization", teacherAuth))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.verified").value(true))
+                .andExpect(jsonPath("$.status").value("APPROVED"))
+                .andReturn();
+        long paperId = json.readTree(teacherPaper.getResponse().getContentAsString())
+                .get("id").asLong();
+
+        // Student uploads paper -> pending, hidden from public search
+        MockMultipartFile pdf2 = new MockMultipartFile("file", "java-2024.pdf",
+                "application/pdf", "%PDF-1.4 fake2".getBytes());
+        MvcResult studentPaper = mvc.perform(multipart("/api/question-bank/papers").file(pdf2)
+                        .param("academicLevel", "COLLEGE").param("subject", "Java")
+                        .param("examType", "INTERNAL").param("year", "2024")
+                        .header("Authorization", studentAuth))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andReturn();
+        long pendingId = json.readTree(studentPaper.getResponse().getContentAsString())
+                .get("id").asLong();
+        mvc.perform(get("/api/question-bank/papers?subject=Java")
+                        .header("Authorization", teacherAuth))
+                .andExpect(jsonPath("$.length()").value(0));
+        // Pending paper file hidden from others, visible to uploader
+        mvc.perform(get("/api/question-bank/papers/" + pendingId + "/view")
+                        .header("Authorization", teacherAuth))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/question-bank/papers/" + pendingId + "/view")
+                        .header("Authorization", studentAuth))
+                .andExpect(status().isOk());
+
+        // Bad file type rejected
+        MockMultipartFile bad = new MockMultipartFile("file", "x.txt", "text/plain", "hi".getBytes());
+        mvc.perform(multipart("/api/question-bank/papers").file(bad)
+                        .param("academicLevel", "SCHOOL").param("subject", "Maths")
+                        .param("year", "2025").header("Authorization", teacherAuth))
+                .andExpect(status().isBadRequest());
+
+        // Search/filter finds teacher paper; download increments counter
+        mvc.perform(get("/api/question-bank/papers?q=CS3451&level=COLLEGE&semester=5")
+                        .header("Authorization", studentAuth))
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/question-bank/papers/" + paperId + "/download")
+                        .header("Authorization", studentAuth))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+        mvc.perform(get("/api/question-bank/papers?subject=DBMS&sort=popular")
+                        .header("Authorization", studentAuth))
+                .andExpect(jsonPath("$[0].downloadCount").value(1));
+
+        // Non-admin cannot moderate; admin approves student paper
+        mvc.perform(put("/api/question-bank/admin/papers/" + pendingId)
+                        .header("Authorization", studentAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"approve\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/question-bank/admin/pending").header("Authorization", adminAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.papers.length()").value(
+                        org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+        mvc.perform(put("/api/question-bank/admin/papers/" + pendingId)
+                        .header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"approve\"}"))
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+        mvc.perform(get("/api/question-bank/papers?subject=Java")
+                        .header("Authorization", teacherAuth))
+                .andExpect(jsonPath("$.length()").value(1));
+
+        // Teacher adds MCQ question (verified); student question pending
+        MvcResult q = mvc.perform(post("/api/question-bank/questions")
+                        .header("Authorization", teacherAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"subject":"Java","topic":"OOP","academicLevel":"COLLEGE",
+                                 "difficulty":"EASY","type":"MCQ",
+                                 "questionText":"Which keyword creates an object?",
+                                 "options":["new","class","void","static"],
+                                 "correctAnswer":"new","explanation":"new allocates memory","year":2025}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.verified").value(true))
+                .andReturn();
+        long qid = json.readTree(q.getResponse().getContentAsString()).get("id").asLong();
+        mvc.perform(post("/api/question-bank/questions")
+                        .header("Authorization", studentAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"subject":"Java","academicLevel":"COLLEGE","difficulty":"HARD",
+                                 "type":"SHORT","questionText":"Explain JVM?"}
+                                """))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+        mvc.perform(get("/api/question-bank/questions?subject=Java&difficulty=EASY")
+                        .header("Authorization", studentAuth))
+                .andExpect(jsonPath("$.length()").value(1));
+
+        // Quiz: answers hidden at start, score saved on submit
+        mvc.perform(post("/api/question-bank/quiz/start")
+                        .header("Authorization", studentAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subject\":\"Java\",\"count\":5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].correctAnswer").doesNotExist());
+        mvc.perform(post("/api/question-bank/quiz/submit")
+                        .header("Authorization", studentAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subject\":\"Java\",\"answers\":[{\"questionId\":" + qid
+                                + ",\"answer\":\"new\"}]}"))
+                .andExpect(jsonPath("$.correct").value(1))
+                .andExpect(jsonPath("$.percent").value(100.0));
+        mvc.perform(get("/api/question-bank/quiz/history").header("Authorization", studentAuth))
+                .andExpect(jsonPath("$.length()").value(1));
+
+        // AI exam prep fallback (no key in tests) still answers honestly
+        mvc.perform(post("/api/question-bank/ai/practice-questions")
+                        .header("Authorization", studentAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subject\":\"Java\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiPowered").value(false))
+                .andExpect(jsonPath("$.text").isNotEmpty());
+        mvc.perform(post("/api/question-bank/ai/repeated-topics")
+                        .header("Authorization", studentAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subject\":\"Java\"}"))
+                .andExpect(jsonPath("$.text").value(
+                        org.hamcrest.Matchers.containsString("OOP")));
     }
 }

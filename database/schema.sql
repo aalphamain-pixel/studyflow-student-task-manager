@@ -275,3 +275,44 @@ CREATE TABLE IF NOT EXISTS backup_logs (
 
 -- No seed users on purpose: register your own account in the app.
 -- Default subjects are created automatically for each new student.
+
+-- ===== Question Bank & Previous Year Papers (additive) =====
+CREATE TABLE IF NOT EXISTS question_papers (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(200) NOT NULL,
+  academic_level VARCHAR(20) NOT NULL,
+  institution VARCHAR(150), department VARCHAR(100),
+  class_level INT, course VARCHAR(20), semester INT,
+  subject VARCHAR(100) NOT NULL, subject_code VARCHAR(40),
+  exam_type VARCHAR(40) NOT NULL, exam_year INT NOT NULL,
+  file_name VARCHAR(200) NOT NULL, content_type VARCHAR(100) NOT NULL,
+  size_bytes BIGINT NOT NULL, data LONGBLOB NOT NULL,
+  uploaded_by_id BIGINT NOT NULL, verified BOOLEAN NOT NULL DEFAULT FALSE,
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+  download_count BIGINT NOT NULL DEFAULT 0, view_count BIGINT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_papers_uploader FOREIGN KEY (uploaded_by_id) REFERENCES students(id),
+  INDEX idx_papers_status (status), INDEX idx_papers_subject (subject),
+  INDEX idx_papers_uploader (uploaded_by_id)
+);
+CREATE TABLE IF NOT EXISTS bank_questions (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  subject VARCHAR(100) NOT NULL, topic VARCHAR(150),
+  academic_level VARCHAR(20) NOT NULL, class_level INT, semester INT,
+  difficulty VARCHAR(20) NOT NULL, question_type VARCHAR(20) NOT NULL,
+  question_text VARCHAR(4000) NOT NULL, options_json VARCHAR(4000),
+  correct_answer VARCHAR(2000), explanation VARCHAR(4000), exam_year INT,
+  created_by_id BIGINT NOT NULL, verified BOOLEAN NOT NULL DEFAULT FALSE,
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_bq_creator FOREIGN KEY (created_by_id) REFERENCES students(id),
+  INDEX idx_bq_status (status), INDEX idx_bq_subject (subject), INDEX idx_bq_creator (created_by_id)
+);
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL, subject VARCHAR(100), difficulty VARCHAR(20),
+  total INT NOT NULL, correct INT NOT NULL, percent DOUBLE NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_quiz_user FOREIGN KEY (user_id) REFERENCES students(id),
+  INDEX idx_quiz_user (user_id)
+);

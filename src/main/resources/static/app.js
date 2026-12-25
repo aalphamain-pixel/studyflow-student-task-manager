@@ -148,7 +148,7 @@ async function loadVisibleTasks() {
 
 /* ================= Rendering ================= */
 
-const VIEW_TITLES = { dashboard: 'Dashboard', tasks: 'All tasks', calendar: 'Calendar', progress: 'Progress', ai: 'AI Assistant', student: '🎓 Student', teacher: '👩‍🏫 Teacher', admin: '🛡️ Admin' };
+const VIEW_TITLES = { dashboard: 'Dashboard', tasks: 'All tasks', calendar: 'Calendar', progress: 'Progress', ai: 'AI Assistant', student: '🎓 Student', teacher: '👩‍🏫 Teacher', admin: '🛡️ Admin', questionbank: '📚 Question Bank' };
 
 function priorityPill(task) {
   const label = task.priority[0] + task.priority.slice(1).toLowerCase();
@@ -426,6 +426,7 @@ function switchView(view) {
   if (view === 'student') loadStudentPortal().catch((e) => toast(e.message));
   if (view === 'teacher') loadTeacherPortal().catch((e) => toast(e.message));
   if (view === 'admin') loadAdmin().catch((e) => toast(e.message));
+  if (view === 'questionbank') loadQuestionBank().catch((e) => toast(e.message));
   loadNotifications().catch(() => {});
 }
 
@@ -2105,6 +2106,360 @@ function bindPortalEvents() {
 }
 
 
+/* ================= Question Bank & Previous Year Papers ================= */
+
+const qb = { level: 'COLLEGE', tab: 'papers', quiz: [] };
+
+function qbGrad(subject) {
+  let h = 0;
+  for (const ch of String(subject || 'Study')) h = (h * 31 + ch.charCodeAt(0)) % 8;
+  return `qb-grad-${h}`;
+}
+
+function qbStatusBadge(item) {
+  if (item.status === 'PENDING') return '<span class="qb-badge pending">⏳ Pending approval</span>';
+  if (item.status === 'REJECTED') return '<span class="qb-badge rejected">✕ Rejected</span>';
+  return item.verified ? '<span class="qb-badge">✓ Verified</span>' : '';
+}
+
+function qbPaperCard(p, mine) {
+  const where = p.academicLevel === 'SCHOOL'
+    ? `🏫 School${p.classLevel ? ' · Class ' + p.classLevel : ''}`
+    : `🎓 College${p.course ? ' · ' + escapeHtml(p.course) : ''}${p.semester ? ' · Sem ' + p.semester : ''}${p.department ? ' · ' + escapeHtml(p.department) : ''}`;
+  return `<article class="qb-paper-card ${qbGrad(p.subject)}">
+    <h3>${escapeHtml(p.title)}</h3>
+    <div>${qbStatusBadge(p)}</div>
+    <div class="qb-meta"><strong>${escapeHtml(p.subject)}</strong>${p.subjectCode ? ' (' + escapeHtml(p.subjectCode) + ')' : ''} · ${escapeHtml(p.examType)} · ${p.year}</div>
+    <div class="qb-meta">${where}${p.institution ? ' · ' + escapeHtml(p.institution) : ''}</div>
+    <div class="qb-meta">By ${escapeHtml(p.uploadedByName)} · 👁 ${p.viewCount} · ⬇ ${p.downloadCount}</div>
+    <div class="qb-actions">
+      <button type="button" data-qb-view="${p.id}">👁 View</button>
+      <button type="button" data-qb-download="${p.id}">⬇ Download</button>
+      ${mine ? `<button type="button" class="qb-del" data-qb-delete-paper="${p.id}">Delete</button>` : ''}
+    </div>
+  </article>`;
+}
+
+function qbQuestionCard(q, mine) {
+  const opts = (q.options || []).map((o, i) =>
+    `<div>${'ABCD'[i] || i + 1}. ${escapeHtml(o)}</div>`).join('');
+  return `<article class="qb-question">
+    <div class="qb-qmeta"><span class="pill">${escapeHtml(q.subject)}</span>
+      ${q.topic ? `<span class="pill">${escapeHtml(q.topic)}</span>` : ''}
+      <span class="pill">${escapeHtml(q.difficulty)}</span><span class="pill">${escapeHtml(q.type)}</span>
+      ${q.year ? `<span class="pill">${q.year}</span>` : ''} ${qbStatusBadge(q)}</div>
+    <strong>${escapeHtml(q.questionText)}</strong>
+    ${opts}
+    <div><button class="small-btn" type="button" data-qb-answer="${q.id}">Show answer</button>
+    ${mine ? `<button class="small-btn danger" type="button" data-qb-delete-question="${q.id}">Delete</button>` : ''}</div>
+    <div class="qb-answer" id="qb-answer-${q.id}" hidden>
+      <strong>Answer:</strong> ${escapeHtml(q.correctAnswer || '—')}
+      ${q.explanation ? `<br><span class="muted">${escapeHtml(q.explanation)}</span>` : ''}
+    </div>
+  </article>`;
+}
+
+async function qbOpenFile(id, download) {
+  const res = await fetch(`/api/question-bank/papers/${id}/${download ? 'download' : 'view'}`, {
+    headers: state.token ? { Authorization: `Bearer ${state.token}` } : {}
+  });
+  if (!res.ok) { toast('Could not open this paper.'); return; }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  if (download) {
+    const a = document.createElement('a');
+    a.href = url; a.download = 'question-paper'; a.click();
+  } else {
+    window.open(url, '_blank');
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+async function loadQbPapers() {
+  const params = new URLSearchParams();
+  if (qb.level) params.set('level', qb.level);
+  const q = $('qbSearch').value.trim(); if (q) params.set('q', q);
+  params.set('sort', $('qbSort').value);
+  if ($('qbClass').value) params.set('classLevel', $('qbClass').value);
+  if ($('qbDept').value.trim()) params.set('department', $('qbDept').value.trim());
+  if ($('qbSem').value) params.set('semester', $('qbSem').value);
+  if ($('qbExamType').value) params.set('examType', $('qbExamType').value);
+  if ($('qbYear').value) params.set('year', $('qbYear').value);
+  const papers = await api(`/api/question-bank/papers?${params}`);
+  $('qbPapers').innerHTML = papers.length
+    ? papers.map((p) => qbPaperCard(p, false)).join('')
+    : '<p class="muted">No papers found yet. Upload the first one below! 📄</p>';
+}
+
+async function loadQbQuestions() {
+  const params = new URLSearchParams();
+  const q = $('qbQSearch').value.trim(); if (q) params.set('q', q);
+  if ($('qbQSubject').value.trim()) params.set('subject', $('qbQSubject').value.trim());
+  if ($('qbQDifficulty').value) params.set('difficulty', $('qbQDifficulty').value);
+  if ($('qbQType').value) params.set('type', $('qbQType').value);
+  const questions = await api(`/api/question-bank/questions?${params}`);
+  $('qbQuestions').innerHTML = questions.length
+    ? questions.map((x) => qbQuestionCard(x, false)).join('')
+    : '<p class="muted">No questions yet. Add the first one below! ❓</p>';
+}
+
+async function loadQbMine() {
+  const [papers, questions] = await Promise.all([
+    api('/api/question-bank/papers/mine'), api('/api/question-bank/questions/mine')]);
+  $('qbMyPapers').innerHTML = papers.length
+    ? papers.map((p) => qbPaperCard(p, true)).join('')
+    : '<p class="muted">You have not uploaded any papers yet.</p>';
+  $('qbMyQuestions').innerHTML = questions.length
+    ? questions.map((x) => qbQuestionCard(x, true)).join('')
+    : '<p class="muted">You have not added any questions yet.</p>';
+}
+
+async function loadQbAdmin() {
+  const data = await api('/api/question-bank/admin/pending');
+  $('qbPendingPapers').innerHTML = data.papers.length
+    ? data.papers.map((p) => qbPaperCard(p, false) +
+        `<div class="portal-form-actions"><button class="btn btn-primary" type="button" data-qb-approve-paper="${p.id}">✓ Approve</button><button class="btn btn-danger" type="button" data-qb-reject-paper="${p.id}">✕ Reject</button></div>`).join('')
+    : '<p class="muted">No pending papers. 🎉</p>';
+  $('qbPendingQuestions').innerHTML = data.questions.length
+    ? data.questions.map((x) => qbQuestionCard(x, false) +
+        `<div class="portal-form-actions"><button class="btn btn-primary" type="button" data-qb-approve-question="${x.id}">✓ Approve</button><button class="btn btn-danger" type="button" data-qb-reject-question="${x.id}">✕ Reject</button></div>`).join('')
+    : '<p class="muted">No pending questions. 🎉</p>';
+}
+
+async function loadQbHistory() {
+  const rows = await api('/api/question-bank/quiz/history');
+  $('qbQuizHistory').innerHTML = rows.length
+    ? rows.map((r) => `<div class="qb-question"><strong>${r.correct}/${r.total} · ${r.percent}%</strong>
+        <span class="muted">${escapeHtml(r.subject || 'All subjects')}${r.difficulty ? ' · ' + escapeHtml(r.difficulty) : ''} · ${new Date(r.createdAt).toLocaleString()}</span></div>`).join('')
+    : '<p class="muted">No attempts yet. Start your first mock test!</p>';
+}
+
+async function loadQuestionBank() {
+  const role = (state.student && state.student.role) || 'STUDENT';
+  $('qbAdminTab').hidden = role !== 'ADMIN';
+  if (qb.tab === 'papers') await loadQbPapers();
+  if (qb.tab === 'questions') await loadQbQuestions();
+  if (qb.tab === 'mine') await loadQbMine();
+  if (qb.tab === 'quiz') await loadQbHistory();
+  if (qb.tab === 'admin' && role === 'ADMIN') await loadQbAdmin();
+}
+
+function qbShowTab(tab) {
+  qb.tab = tab;
+  document.querySelectorAll('[data-qb-tab]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.qbTab === tab));
+  ['papers', 'questions', 'quiz', 'ai', 'mine', 'admin'].forEach((name) => {
+    $(`qb-pane-${name}`).hidden = name !== tab;
+  });
+  loadQuestionBank().catch((e) => toast(e.message));
+}
+
+function qbApplyLevel() {
+  document.querySelectorAll('[data-qb-level]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.qbLevel === qb.level));
+  document.querySelectorAll('[data-qb-school]').forEach((el) => { el.hidden = qb.level === 'COLLEGE'; });
+  document.querySelectorAll('[data-qb-college]').forEach((el) => { el.hidden = qb.level === 'SCHOOL'; });
+}
+
+async function qbAiCall(path, button) {
+  const subject = $('qbAiSubject').value.trim();
+  if (!subject) { toast('Please enter the subject first.'); return; }
+  await withAiLoading(button, 'Thinking…', async () => {
+    const data = await api(path, {
+      method: 'POST',
+      body: JSON.stringify({
+        subject,
+        topic: $('qbAiTopic').value.trim() || null,
+        semester: $('qbAiSem').value ? Number($('qbAiSem').value) : null,
+        classLevel: $('qbAiClass').value ? Number($('qbAiClass').value) : null,
+        question: $('qbAiQuestion').value.trim() || null
+      })
+    });
+    showAiBadge('qbAiBadge', data.aiPowered);
+    $('qbAiOutput').hidden = false;
+    $('qbAiOutput').innerHTML = aiTextHtml(data.text);
+  });
+}
+
+function bindQuestionBank() {
+  for (let c = 6; c <= 12; c++) $('qbClass').insertAdjacentHTML('beforeend', `<option value="${c}">Class ${c}</option>`);
+  for (let s = 1; s <= 12; s++) $('qbSem').insertAdjacentHTML('beforeend', `<option value="${s}">Semester ${s}</option>`);
+  $('qbUpYear').value = new Date().getFullYear();
+  qbApplyLevel();
+
+  document.querySelectorAll('[data-qb-tab]').forEach((b) =>
+    b.addEventListener('click', () => qbShowTab(b.dataset.qbTab)));
+  document.querySelectorAll('[data-qb-level]').forEach((b) =>
+    b.addEventListener('click', () => {
+      qb.level = b.dataset.qbLevel; qbApplyLevel();
+      loadQbPapers().catch((e) => toast(e.message));
+    }));
+  $('qbSearchBtn').addEventListener('click', () => loadQbPapers().catch((e) => toast(e.message)));
+  $('qbQSearchBtn').addEventListener('click', () => loadQbQuestions().catch((e) => toast(e.message)));
+  $('qbUpLevel').addEventListener('change', () => {
+    const school = $('qbUpLevel').value === 'SCHOOL';
+    document.querySelectorAll('[data-qb-up-school]').forEach((el) => { el.hidden = !school; });
+    document.querySelectorAll('[data-qb-up-college]').forEach((el) => { el.hidden = school; });
+  });
+
+  $('qbUploadForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    $('qbUploadError').textContent = '';
+    const form = new FormData();
+    form.append('file', $('qbUpFile').files[0]);
+    form.append('title', $('qbUpTitle').value.trim());
+    form.append('academicLevel', $('qbUpLevel').value);
+    form.append('institution', $('qbUpInstitution').value.trim());
+    form.append('department', $('qbUpDept').value.trim());
+    if ($('qbUpClass').value) form.append('classLevel', $('qbUpClass').value);
+    form.append('course', $('qbUpCourse').value);
+    if ($('qbUpSem').value) form.append('semester', $('qbUpSem').value);
+    form.append('subject', $('qbUpSubject').value.trim());
+    form.append('subjectCode', $('qbUpCode').value.trim());
+    form.append('examType', $('qbUpExamType').value);
+    form.append('year', $('qbUpYear').value);
+    try {
+      const res = await fetch('/api/question-bank/papers', {
+        method: 'POST', body: form,
+        headers: state.token ? { Authorization: `Bearer ${state.token}` } : {}
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Upload failed.');
+      toast(data.status === 'PENDING'
+        ? 'Paper uploaded! It will appear after admin approval. ⏳'
+        : 'Paper uploaded and verified ✓');
+      event.target.reset();
+      $('qbUpYear').value = new Date().getFullYear();
+      await loadQbPapers();
+    } catch (error) { $('qbUploadError').textContent = error.message; }
+  });
+
+  $('qbQuestionForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    $('qbQuestionError').textContent = '';
+    try {
+      const data = await api('/api/question-bank/questions', {
+        method: 'POST',
+        body: JSON.stringify({
+          subject: $('qbAddSubject').value.trim(),
+          topic: $('qbAddTopic').value.trim() || null,
+          academicLevel: $('qbAddLevel').value,
+          difficulty: $('qbAddDifficulty').value,
+          type: $('qbAddType').value,
+          questionText: $('qbAddText').value.trim(),
+          options: $('qbAddOptions').value.split('\n').map((s) => s.trim()).filter(Boolean),
+          correctAnswer: $('qbAddAnswer').value.trim() || null,
+          explanation: $('qbAddExplanation').value.trim() || null,
+          year: $('qbAddYear').value ? Number($('qbAddYear').value) : null
+        })
+      });
+      toast(data.status === 'PENDING'
+        ? 'Question added! It will appear after admin approval. ⏳'
+        : 'Question added and verified ✓');
+      event.target.reset();
+      await loadQbQuestions();
+    } catch (error) { $('qbQuestionError').textContent = error.message; }
+  });
+
+  $('qbQuizStart').addEventListener('click', async () => {
+    try {
+      qb.quiz = await api('/api/question-bank/quiz/start', {
+        method: 'POST',
+        body: JSON.stringify({
+          subject: $('qbQuizSubject').value.trim() || null,
+          difficulty: $('qbQuizDifficulty').value || null,
+          count: Number($('qbQuizCount').value) || 10
+        })
+      });
+      $('qbQuizResult').hidden = true;
+      if (!qb.quiz.length) {
+        $('qbQuizBox').innerHTML = '<p class="muted">No MCQ questions found for this choice. Add questions in Practice first.</p>';
+        $('qbQuizSubmit').hidden = true;
+        return;
+      }
+      $('qbQuizBox').innerHTML = qb.quiz.map((q, i) => `<article class="qb-question">
+        <strong>Q${i + 1}. ${escapeHtml(q.questionText)}</strong>
+        ${(q.options || []).map((o) => `<label><input type="radio" name="qb-quiz-${q.id}" value="${escapeHtml(o)}" /> ${escapeHtml(o)}</label>`).join('')}
+      </article>`).join('');
+      $('qbQuizSubmit').hidden = false;
+    } catch (error) { toast(error.message); }
+  });
+
+  $('qbQuizSubmit').addEventListener('click', async () => {
+    try {
+      const answers = qb.quiz.map((q) => {
+        const picked = document.querySelector(`input[name="qb-quiz-${q.id}"]:checked`);
+        return { questionId: q.id, answer: picked ? picked.value : '' };
+      });
+      const result = await api('/api/question-bank/quiz/submit', {
+        method: 'POST',
+        body: JSON.stringify({
+          subject: $('qbQuizSubject').value.trim() || null,
+          difficulty: $('qbQuizDifficulty').value || null,
+          answers
+        })
+      });
+      $('qbQuizResult').hidden = false;
+      $('qbQuizResult').innerHTML = aiTextHtml(
+        `🏆 Score: ${result.correct}/${result.total} (${result.percent}%)\n\n` + result.review.join('\n'));
+      $('qbQuizSubmit').hidden = true;
+      await loadQbHistory();
+    } catch (error) { toast(error.message); }
+  });
+
+  $('qbAiPractice').addEventListener('click', (e) => qbAiCall('/api/question-bank/ai/practice-questions', e.currentTarget));
+  $('qbAiRepeated').addEventListener('click', (e) => qbAiCall('/api/question-bank/ai/repeated-topics', e.currentTarget));
+  $('qbAiMock').addEventListener('click', (e) => qbAiCall('/api/question-bank/ai/mock-test', e.currentTarget));
+  $('qbAiExplain').addEventListener('click', (e) => qbAiCall('/api/question-bank/ai/explain', e.currentTarget));
+
+  document.addEventListener('click', async (event) => {
+    const view = event.target.closest('[data-qb-view]');
+    if (view) qbOpenFile(view.dataset.qbView, false);
+    const download = event.target.closest('[data-qb-download]');
+    if (download) qbOpenFile(download.dataset.qbDownload, true);
+    const answer = event.target.closest('[data-qb-answer]');
+    if (answer) {
+      const box = $(`qb-answer-${answer.dataset.qbAnswer}`);
+      if (box) {
+        box.hidden = !box.hidden;
+        answer.textContent = box.hidden ? 'Show answer' : 'Hide answer';
+      }
+    }
+    const delPaper = event.target.closest('[data-qb-delete-paper]');
+    if (delPaper) {
+      try {
+        await api(`/api/question-bank/papers/${delPaper.dataset.qbDeletePaper}`, { method: 'DELETE' });
+        toast('Paper deleted'); await loadQbMine();
+      } catch (error) { toast(error.message); }
+    }
+    const delQ = event.target.closest('[data-qb-delete-question]');
+    if (delQ) {
+      try {
+        await api(`/api/question-bank/questions/${delQ.dataset.qbDeleteQuestion}`, { method: 'DELETE' });
+        toast('Question deleted'); await loadQbMine();
+      } catch (error) { toast(error.message); }
+    }
+    const mod = [
+      ['[data-qb-approve-paper]', 'papers', 'approve'], ['[data-qb-reject-paper]', 'papers', 'reject'],
+      ['[data-qb-approve-question]', 'questions', 'approve'], ['[data-qb-reject-question]', 'questions', 'reject']
+    ];
+    for (const [selector, kind, action] of mod) {
+      const btn = event.target.closest(selector);
+      if (btn) {
+        const id = btn.dataset.qbApprovePaper || btn.dataset.qbRejectPaper
+          || btn.dataset.qbApproveQuestion || btn.dataset.qbRejectQuestion;
+        try {
+          await api(`/api/question-bank/admin/${kind}/${id}`, {
+            method: 'PUT', body: JSON.stringify({ action })
+          });
+          toast(action === 'approve' ? 'Approved ✓' : 'Rejected');
+          await loadQbAdmin();
+        } catch (error) { toast(error.message); }
+      }
+    }
+  });
+}
+
 /* ================= Start ================= */
 
 async function start() {
@@ -2112,6 +2467,7 @@ async function start() {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
   bindEvents();
+  bindQuestionBank();
   applyTheme(localStorage.getItem(THEME_KEY) || 'light');
   setAuthMode('login');
   if (!state.token) {
