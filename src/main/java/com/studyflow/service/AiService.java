@@ -155,15 +155,25 @@ public class AiService {
             return Optional.empty();
         }
         try {
+            boolean gemini = aiUrl.contains("generativelanguage.googleapis.com");
+            String url = gemini
+                    ? "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"
+                    : aiUrl;
             ObjectNode body = json.createObjectNode();
-            body.put("model", model);
-            body.put("temperature", 0.7);
-            body.put("max_tokens", 900);
-            ArrayNode messages = body.putArray("messages");
-            messages.addObject().put("role", "system").put("content", SYSTEM_PROMPT);
-            messages.addObject().put("role", "user").put("content", userPrompt);
-
-            HttpRequest request = HttpRequest.newBuilder(URI.create(aiUrl))
+            if (gemini) {
+                body.putObject("systemInstruction").putArray("parts")
+                        .addObject().put("text", SYSTEM_PROMPT);
+                body.putArray("contents").addObject().putArray("parts")
+                        .addObject().put("text", userPrompt);
+            } else {
+                body.put("model", model);
+                body.put("temperature", 0.7);
+                body.put("max_tokens", 900);
+                ArrayNode messages = body.putArray("messages");
+                messages.addObject().put("role", "system").put("content", SYSTEM_PROMPT);
+                messages.addObject().put("role", "user").put("content", userPrompt);
+            }
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(30))
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + apiKey)
@@ -172,20 +182,24 @@ public class AiService {
                     .build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
-                log.warn("Groq API returned HTTP {} — using rule-based fallback", response.statusCode());
+                String err = response.body() == null ? "" : response.body();
+                log.warn("AI API returned HTTP {} model={} err={}",
+                        response.statusCode(), model,
+                        err.substring(0, Math.min(220, err.length())).replaceAll("\\s+", " "));
                 return Optional.empty();
             }
-            JsonNode content = json.readTree(response.body())
-                    .path("choices").path(0).path("message").path("content");
+            JsonNode root = json.readTree(response.body());
+            JsonNode content = gemini
+                    ? root.path("candidates").path(0).path("content").path("parts").path(0).path("text")
+                    : root.path("choices").path(0).path("message").path("content");
             String text = content.isTextual() ? content.asText().trim() : "";
             return text.isEmpty() ? Optional.empty() : Optional.of(text);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            log.warn("Groq API call interrupted — using rule-based fallback");
+            log.warn("AI API call interrupted \u2014 using rule-based fallback");
             return Optional.empty();
         } catch (Exception e) {
-            // Never leak the key or crash: log the type only and fall back.
-            log.warn("Groq API call failed ({}) — using rule-based fallback", e.getClass().getSimpleName());
+            log.warn("AI API call failed ({}) \u2014 using rule-based fallback", e.getClass().getSimpleName());
             return Optional.empty();
         }
     }
