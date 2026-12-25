@@ -67,6 +67,7 @@
         <button class="nav-item" type="button" data-view="tasks"><span aria-hidden="true">☰</span> All tasks <span class="nav-count" id="navTaskCount">0</span></button>
         <button class="nav-item" type="button" data-view="calendar"><span aria-hidden="true">▤</span> Calendar</button>
         <button class="nav-item" type="button" data-view="progress"><span aria-hidden="true">◔</span> Progress</button>
+        <button class="nav-item" type="button" data-view="ai"><span aria-hidden="true">🤖</span> AI Assistant</button>
       </nav>
 
       <div class="user-chip">
@@ -261,6 +262,59 @@
           <h2>Subject report</h2>
           <div id="subjectReport" class="subject-progress"></div>
         </article>
+      </section>
+
+      <!-- ===== AI ASSISTANT VIEW ===== -->
+      <section class="view" id="view-ai" aria-label="AI Assistant">
+        <article class="card ai-card">
+          <div class="card-head">
+            <h2>🤖 AI Study Assistant</h2>
+            <span class="badge" id="aiAskBadge" hidden>AI</span>
+          </div>
+          <p class="muted">Ask any study doubt — Java, DBMS, maths, anything. The AI answers in simple English.</p>
+          <label>Your doubt
+            <textarea id="aiQuestion" rows="3" maxlength="1000"
+              placeholder="e.g. What is the difference between ArrayList and LinkedList in Java?"></textarea>
+          </label>
+          <div class="ai-actions">
+            <button class="btn btn-primary" id="aiAskBtn" type="button">Ask AI</button>
+          </div>
+          <div class="ai-output" id="aiAnswer" hidden></div>
+        </article>
+
+        <div class="grid-2">
+          <article class="card ai-card">
+            <div class="card-head">
+              <h2>📅 AI Study Plan</h2>
+              <span class="badge" id="aiPlanBadge" hidden>AI</span>
+            </div>
+            <p class="muted">A day-by-day plan made from your real pending tasks.</p>
+            <div class="form-grid">
+              <label>Exam / target date
+                <input id="aiExamDate" type="date" />
+              </label>
+              <label>Study hours per day
+                <input id="aiHours" type="number" min="1" max="12" value="2" />
+              </label>
+            </div>
+            <div class="ai-actions">
+              <button class="btn btn-primary" id="aiPlanBtn" type="button">Make my study plan</button>
+            </div>
+            <div class="ai-output" id="aiPlan" hidden></div>
+          </article>
+
+          <article class="card ai-card">
+            <div class="card-head">
+              <h2>💡 Smart Suggestions</h2>
+              <span class="badge" id="aiTipsBadge" hidden>AI</span>
+            </div>
+            <p class="muted">Personal tips based on your tasks, subjects and progress.</p>
+            <div class="ai-actions">
+              <button class="btn btn-primary" id="aiTipsBtn" type="button">Get suggestions</button>
+            </div>
+            <div id="aiTips" class="insights" hidden></div>
+          </article>
+        </div>
       </section>
     </main>
   </div>

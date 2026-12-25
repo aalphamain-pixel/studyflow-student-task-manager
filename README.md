@@ -65,6 +65,7 @@ and a progress API were added.
 | Calendar | Monthly view, deadlines on days, click a day, add a task for that day |
 | Progress | Completion ring, last-7-days chart, subject-wise progress, priority breakdown, insights |
 | Account | Register, login, logout, BCrypt hashing, per-student data isolation |
+| AI Assistant | Ask study doubts, AI study-plan maker and smart suggestions based on your real tasks (Groq API). Optional: set a free `AI_API_KEY` from [console.groq.com](https://console.groq.com); without a key, study plan + suggestions still work with smart rules |
 | Extras | Dark mode, mobile responsive, form validation, toast notifications, loading spinner, export/import JSON backup, sample tasks |
 
 ---

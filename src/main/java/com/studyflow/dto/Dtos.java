@@ -111,4 +111,27 @@ public final class Dtos {
 
     public record MessageResponse(String message) {
     }
+
+    /* ---------------- AI assistant ---------------- */
+
+    public record AiAskRequest(
+            @NotBlank(message = "Please type your doubt first")
+            @Size(max = 1000, message = "Please keep your doubt under 1000 characters") String question) {
+    }
+
+    /** aiPowered=false means the rule-based fallback answered (no AI key configured). */
+    public record AiAskResponse(String answer, boolean aiPowered) {
+    }
+
+    public record AiStudyPlanRequest(
+            LocalDate examDate,
+            @Min(value = 1, message = "Study hours must be at least 1")
+            @Max(value = 12, message = "Study hours cannot be more than 12") Integer hoursPerDay) {
+    }
+
+    public record AiStudyPlanResponse(String plan, boolean aiPowered) {
+    }
+
+    public record AiSuggestionsResponse(List<String> suggestions, boolean aiPowered) {
+    }
 }

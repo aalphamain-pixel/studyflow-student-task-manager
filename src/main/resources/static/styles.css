@@ -411,3 +411,24 @@ body.dark .pill.low { background: #12351f; color: #bbf7d0; }
   .user-chip { display: none; }
   .subject-form { grid-template-columns: 1fr 92px; }
 }
+
+/* ---------- AI Assistant ---------- */
+.ai-card { display: grid; gap: .8rem; align-content: start; }
+.ai-card .card-head { margin-bottom: 0; }
+.ai-card p { margin: 0; line-height: 1.55; }
+.ai-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+.ai-output {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 14px; padding: 1rem 1.1rem; line-height: 1.65;
+  overflow-wrap: anywhere; animation: fadeUp .28s ease both;
+}
+.ai-output p { margin: 0 0 .7rem; }
+.ai-output p:last-child { margin-bottom: 0; }
+.ai-output ul { margin: 0 0 .7rem; padding-left: 1.2rem; display: grid; gap: .35rem; }
+.ai-output ul:last-child { margin-bottom: 0; }
+.btn:disabled { opacity: .65; cursor: wait; transform: none; }
+
+@media (max-width: 820px) {
+  .nav { grid-template-columns: repeat(5, 1fr); }
+  .nav-item { font-size: .78rem; }
+}

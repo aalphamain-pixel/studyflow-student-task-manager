@@ -22,7 +22,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Full API integration tests: real Spring Security, JPA and database
  * (in-memory H2 in MySQL mode for tests; production uses MySQL).
  */
-@SpringBootTest
+// AI_API_KEY is forced empty so AI tests always exercise the rule-based fallback.
+@SpringBootTest(properties = "AI_API_KEY=")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class StudyFlowApiTest {
@@ -246,6 +247,75 @@ class StudyFlowApiTest {
         mvc.perform(get("/index.html"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("StudyFlow")));
+    }
+
+    @Test
+    void aiFeaturesFallBackGracefullyWithoutApiKey() throws Exception {
+        // AI endpoints need login like every other /api/** endpoint
+        mvc.perform(get("/api/ai/suggestions")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/ai/ask").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"What is Java?\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/ai/study-plan").contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
+
+        String token = register(uniqueEmail()).get("token").asText();
+        String auth = "Bearer " + token;
+
+        // Give the student real data: one overdue + one upcoming task
+        MvcResult subjects = mvc.perform(get("/api/subjects").header("Authorization", auth))
+                .andExpect(status().isOk()).andReturn();
+        long subjectId = json.readTree(subjects.getResponse().getContentAsString())
+                .get(0).get("id").asLong();
+        createTask(auth, "Overdue DBMS assignment",
+                LocalDate.now().minusDays(2).toString(), "HIGH", "PENDING", subjectId);
+        createTask(auth, "Java practice",
+                LocalDate.now().plusDays(3).toString(), "MEDIUM", "PENDING", subjectId);
+
+        // Ask: no key -> friendly setup message, aiPowered=false, never a crash
+        mvc.perform(post("/api/ai/ask").header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"What is a JWT token?\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiPowered").value(false))
+                .andExpect(jsonPath("$.answer").value(
+                        org.hamcrest.Matchers.containsString("AI_API_KEY")));
+
+        // Blank question fails validation
+        mvc.perform(post("/api/ai/ask").header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"  \"}"))
+                .andExpect(status().isBadRequest());
+
+        // Study plan: rule-based day-by-day plan using the real tasks
+        mvc.perform(post("/api/ai/study-plan").header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"examDate\":\"%s\",\"hoursPerDay\":3}"
+                                .formatted(LocalDate.now().plusDays(5))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiPowered").value(false))
+                .andExpect(jsonPath("$.plan").value(
+                        org.hamcrest.Matchers.containsString("Day 1")))
+                .andExpect(jsonPath("$.plan").value(
+                        org.hamcrest.Matchers.containsString("Overdue DBMS assignment")));
+
+        // Study plan also works with an empty body (defaults: 7 days, 2 h/day)
+        mvc.perform(post("/api/ai/study-plan").header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plan").isNotEmpty());
+
+        // Suggestions: data-driven tips mentioning the overdue work
+        MvcResult tips = mvc.perform(get("/api/ai/suggestions").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiPowered").value(false))
+                .andExpect(jsonPath("$.suggestions").isArray())
+                .andReturn();
+        JsonNode suggestions = json.readTree(tips.getResponse().getContentAsString())
+                .get("suggestions");
+        assertThat(suggestions.size()).isGreaterThanOrEqualTo(3);
+        assertThat(suggestions.toString()).contains("overdue");
     }
 
     private long createTask(String auth, String title, String dueDate,

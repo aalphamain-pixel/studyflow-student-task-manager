@@ -140,7 +140,7 @@ async function loadVisibleTasks() {
 
 /* ================= Rendering ================= */
 
-const VIEW_TITLES = { dashboard: 'Dashboard', tasks: 'All tasks', calendar: 'Calendar', progress: 'Progress' };
+const VIEW_TITLES = { dashboard: 'Dashboard', tasks: 'All tasks', calendar: 'Calendar', progress: 'Progress', ai: 'AI Assistant' };
 
 function priorityPill(task) {
   const label = task.priority[0] + task.priority.slice(1).toLowerCase();
@@ -401,6 +401,94 @@ function switchView(view) {
   state.view = view;
   render();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ================= AI Assistant ================= */
+
+// AI text is plain/markdown-ish. Escape HTML first (never trust AI output),
+// then add simple formatting: **bold**, bullet lines and paragraphs.
+function aiTextHtml(text) {
+  return escapeHtml(text)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .split(/\n{2,}/)
+    .map((block) => {
+      const lines = block.split('\n').filter((line) => line.trim() !== '');
+      if (lines.length && lines.every((line) => /^\s*[-•]/.test(line))) {
+        return '<ul>' + lines
+          .map((line) => `<li>${line.replace(/^\s*[-•]\s*/, '')}</li>`).join('') + '</ul>';
+      }
+      return '<p>' + lines.join('<br>') + '</p>';
+    })
+    .join('');
+}
+
+async function withAiLoading(button, loadingText, work) {
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = loadingText;
+  try {
+    await work();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = original;
+  }
+}
+
+function showAiBadge(id, aiPowered) {
+  const badge = $(id);
+  badge.hidden = false;
+  badge.textContent = aiPowered ? '✨ AI powered' : 'Smart rules';
+}
+
+async function askAi() {
+  const question = $('aiQuestion').value.trim();
+  if (!question) {
+    toast('Please type your doubt first.');
+    $('aiQuestion').focus();
+    return;
+  }
+  await withAiLoading($('aiAskBtn'), 'Thinking…', async () => {
+    const data = await api('/api/ai/ask', {
+      method: 'POST',
+      body: JSON.stringify({ question })
+    });
+    const box = $('aiAnswer');
+    box.innerHTML = aiTextHtml(data.answer);
+    box.hidden = false;
+    showAiBadge('aiAskBadge', data.aiPowered);
+  });
+}
+
+async function makeStudyPlan() {
+  const examDate = $('aiExamDate').value || null;
+  const hours = parseInt($('aiHours').value, 10);
+  await withAiLoading($('aiPlanBtn'), 'Making your plan…', async () => {
+    const data = await api('/api/ai/study-plan', {
+      method: 'POST',
+      body: JSON.stringify({
+        examDate,
+        hoursPerDay: Number.isFinite(hours) ? Math.min(12, Math.max(1, hours)) : null
+      })
+    });
+    const box = $('aiPlan');
+    box.innerHTML = aiTextHtml(data.plan);
+    box.hidden = false;
+    showAiBadge('aiPlanBadge', data.aiPowered);
+    toast('Your study plan is ready 📅');
+  });
+}
+
+async function loadSuggestions() {
+  await withAiLoading($('aiTipsBtn'), 'Thinking…', async () => {
+    const data = await api('/api/ai/suggestions');
+    const box = $('aiTips');
+    box.innerHTML = data.suggestions
+      .map((tip) => `<div class="insight">${aiTextHtml(tip)}</div>`).join('');
+    box.hidden = false;
+    showAiBadge('aiTipsBadge', data.aiPowered);
+  });
 }
 
 function showAuth(errorMessage = '') {
@@ -737,6 +825,14 @@ function bindEvents() {
       await action();
     }
   });
+
+  $('aiAskBtn').addEventListener('click', askAi);
+  $('aiQuestion').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) askAi();
+  });
+  $('aiPlanBtn').addEventListener('click', makeStudyPlan);
+  $('aiTipsBtn').addEventListener('click', loadSuggestions);
+  $('aiExamDate').min = addDays(todayStr(), 1);
 
   $('exportBtn').addEventListener('click', exportTasks);
   $('importFile').addEventListener('change', (e) => {
