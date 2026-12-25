@@ -173,13 +173,18 @@ public class AiService {
                 messages.addObject().put("role", "system").put("content", SYSTEM_PROMPT);
                 messages.addObject().put("role", "user").put("content", userPrompt);
             }
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(30))
                     .header("Content-Type", "application/json")
-                    .header("Authorization", "Bearer " + apiKey)
-                    .header("x-goog-api-key", apiKey)
-                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
-                    .build();
+                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
+            if (gemini) {
+                // Gemini AQ auth keys: x-goog-api-key only. Sending an
+                // Authorization Bearer header makes Google expect OAuth2.
+                builder.header("x-goog-api-key", apiKey);
+            } else {
+                builder.header("Authorization", "Bearer " + apiKey);
+            }
+            HttpRequest request = builder.build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
                 String err = response.body() == null ? "" : response.body();
