@@ -429,8 +429,8 @@ class SecurityAuditExpandedTest {
             assertThat(view.getResponse().getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
         }
 
-        // Oversize paper (>5MB) rejected; traversal + CRLF filename sanitized
-        byte[] big = new byte[5 * 1024 * 1024 + 1024];
+        // Oversize paper (>10MB) rejected; traversal + CRLF filename sanitized
+        byte[] big = new byte[10 * 1024 * 1024 + 1024];
         java.util.Arrays.fill(big, (byte) 'a');
         MockMultipartFile bigPaper = new MockMultipartFile("file", "big.pdf", "application/pdf", big);
         assertThat(mvc.perform(multipart("/api/question-bank/papers").file(bigPaper)

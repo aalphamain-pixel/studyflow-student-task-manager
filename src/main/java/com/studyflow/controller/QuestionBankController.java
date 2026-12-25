@@ -142,6 +142,11 @@ public class QuestionBankController {
         return bank.reextract(me(), id);
     }
 
+    @PostMapping("/papers/{id}/ocr")
+    public Dtos.PaperTextDto ocr(@PathVariable Long id) {
+        return bank.ocrRead(me(), id);
+    }
+
     @GetMapping("/papers/{id}/analysis")
     public Dtos.PaperAnalysisDto analyzePaper(@PathVariable Long id) {
         return bank.analyzePaper(me(), id);

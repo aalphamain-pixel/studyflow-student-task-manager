@@ -32,6 +32,10 @@ public final class ApiExceptions {
         public Forbidden(String message) { super(message); }
     }
 
+    public static class TooManyRequests extends RuntimeException {
+        public TooManyRequests(String message) { super(message); }
+    }
+
     public static class Conflict extends RuntimeException {
         public Conflict(String message) { super(message); }
     }
@@ -59,6 +63,11 @@ public final class ApiExceptions {
             return body(HttpStatus.FORBIDDEN, e.getMessage());
         }
 
+        @ExceptionHandler(TooManyRequests.class)
+        ResponseEntity<Map<String, String>> tooMany(TooManyRequests e) {
+            return body(HttpStatus.TOO_MANY_REQUESTS, e.getMessage());
+        }
+
         @ExceptionHandler(Conflict.class)
         ResponseEntity<Map<String, String>> conflict(Conflict e) {
             return body(HttpStatus.CONFLICT, e.getMessage());
@@ -75,7 +84,7 @@ public final class ApiExceptions {
         @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
         ResponseEntity<Map<String, String>> tooLarge(
                 org.springframework.web.multipart.MaxUploadSizeExceededException e) {
-            return body(HttpStatus.BAD_REQUEST, "File is too large. Please upload a file under 5 MB.");
+            return body(HttpStatus.BAD_REQUEST, "File is too large. Please upload a file under 10 MB.");
         }
 
         @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)

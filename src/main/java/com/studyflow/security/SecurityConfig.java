@@ -48,7 +48,8 @@ public class SecurityConfig {
                         // The website itself and the login/register endpoints are public.
                         .requestMatchers("/", "/index.html", "/styles.css", "/app.js", "/favicon.ico", "/favicon.svg",
                                 "/manifest.json", "/sw.js", "/icon.svg").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
+                                        "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         // Everything else needs a valid login token.
                         .anyRequest().authenticated())

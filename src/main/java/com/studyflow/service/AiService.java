@@ -155,6 +155,61 @@ public class AiService {
         return chat(userPrompt);
     }
 
+    public boolean isConfigured() {
+        return !apiKey.isBlank() && aiUrl.contains("generativelanguage.googleapis.com");
+    }
+
+    /**
+     * OCR a scanned PDF/image with Gemini vision (inlineData). Manual,
+     * user-triggered only (quota). Returns empty when Gemini is not
+     * configured or the call fails — caller reports that honestly.
+     */
+    public Optional<String> ocrDocument(byte[] data, String mimeType) {
+        if (!isConfigured() || data == null || data.length == 0) {
+            return Optional.empty();
+        }
+        try {
+            String url = "https://generativelanguage.googleapis.com/v1beta/models/"
+                    + model + ":generateContent";
+            ObjectNode body = json.createObjectNode();
+            ArrayNode parts = body.putArray("contents").addObject().putArray("parts");
+            parts.addObject().put("text",
+                    "This is a scanned exam question paper. Extract ALL text exactly as printed, "
+                    + "keeping question numbers (Q1, 1., 1) etc.) at the start of each question line. "
+                    + "Include instructions, marks and options. Do not add answers or explanations. "
+                    + "If a part is unreadable, write [unreadable].");
+            ObjectNode inline = parts.addObject().putObject("inlineData");
+            inline.put("mimeType", mimeType == null ? "application/pdf" : mimeType);
+            inline.put("data", java.util.Base64.getEncoder().encodeToString(data));
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(120))
+                    .header("Content-Type", "application/json")
+                    .header("x-goog-api-key", apiKey)
+                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                String err = response.body() == null ? "" : response.body();
+                log.warn("Gemini OCR returned HTTP {} model={} err={}", response.statusCode(), model,
+                        err.substring(0, Math.min(220, err.length())).replaceAll("\\s+", " "));
+                return Optional.empty();
+            }
+            JsonNode root = json.readTree(response.body());
+            StringBuilder sb = new StringBuilder();
+            for (JsonNode part : root.path("candidates").path(0).path("content").path("parts")) {
+                if (part.path("text").isTextual()) sb.append(part.path("text").asText());
+            }
+            String text = sb.toString().trim();
+            return text.isEmpty() ? Optional.empty() : Optional.of(text);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
+        } catch (Exception e) {
+            log.warn("Gemini OCR failed ({})", e.getClass().getSimpleName());
+            return Optional.empty();
+        }
+    }
+
     private Optional<String> chat(String userPrompt) {
         if (apiKey.isBlank()) {
             return Optional.empty();

@@ -853,6 +853,28 @@ function bindEvents() {
   $('tabLogin').addEventListener('click', () => setAuthMode('login'));
   $('tabRegister').addEventListener('click', () => setAuthMode('register'));
   $('authForm').addEventListener('submit', handleAuthSubmit);
+  $('forgotPasswordBtn').addEventListener('click', async () => {
+    const email = $('authEmail').value.trim();
+    if (!email) { $('authError').textContent = 'Please enter your email first, then tap Forgot password.'; return; }
+    try {
+      const data = await api('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
+      $('authError').textContent = data.message;
+    } catch (err) { $('authError').textContent = err.message; }
+  });
+  const resetToken = new URLSearchParams(location.search).get('resetToken');
+  if (resetToken) { $('resetForm').hidden = false; $('authTitle').textContent = 'Set a new password'; }
+  $('resetForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      const data = await api('/api/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ token: resetToken, newPassword: $('resetNewPassword').value })
+      });
+      $('resetError').textContent = data.message;
+      $('resetForm').hidden = true;
+      history.replaceState({}, '', location.pathname);
+    } catch (err) { $('resetError').textContent = err.message; }
+  });
   $('logoutBtn').addEventListener('click', logout);
 
   document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -2146,7 +2168,7 @@ function qbGrad(subject) {
 }
 
 function qbReadBadge(p) {
-  if (p.extractionStatus === 'SUCCESS') return '<span class="qb-badge read-ok"> AI readable</span>';
+  if (p.extractionStatus === 'SUCCESS' || p.extractionStatus === 'SUCCESS_OCR') return '<span class="qb-badge read-ok"> AI readable</span>';
   if (p.extractionStatus === 'PARTIAL') return '<span class="qb-badge read-partial"> Partially readable</span>';
   if (p.extractionStatus === 'FAILED_SCANNED_OR_CORRUPT') return '<span class="qb-badge read-failed"> Scanned/unreadable</span>';
   return '';
@@ -2723,6 +2745,18 @@ function bindQuestionBank() {
         difficulty: $('qbGenDifficulty').value, count: 10
       })
     })).catch((err) => toast(err.message));
+  });
+  $('qbReaderOcr').addEventListener('click', async (e) => {
+    if (!qbReader.paperId) return;
+    const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'AI OCR reading…';
+    try {
+      const data = await api(`/api/question-bank/papers/${qbReader.paperId}/ocr`, { method: 'POST' });
+      toast(data.extractionStatus === 'SUCCESS_OCR' || data.extractionStatus === 'PARTIAL'
+        ? 'AI OCR finished' : 'AI OCR could not read this paper');
+      await qbOpenReader(qbReader.paperId);
+      await loadQbPapers();
+    } catch (err) { toast(err.message); }
+    btn.disabled = false; btn.textContent = 'AI OCR Read';
   });
   $('qbReaderReextract').addEventListener('click', async () => {
     if (!qbReader.paperId) return;

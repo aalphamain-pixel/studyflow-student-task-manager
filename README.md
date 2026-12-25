@@ -334,3 +334,9 @@ stored papers. **OCR is not available** (no OCR service / tesseract in the runti
 scanned/image PDFs keep the honest `FAILED_SCANNED_OR_CORRUPT` status with guidance
 to upload a text-based PDF or type questions manually; the paper itself stays saved
 and downloadable. Teacher verification and student-upload admin moderation unchanged.
+
+## AI OCR, rate limiting, password reset (local, pending deploy approval)
+- **AI OCR Read** (manual button on scanned papers): Gemini vision via existing AI key, max 5 OCR attempts/user/day, files ≤5MB for OCR. Usage counts against the Gemini quota/billing of the configured key — not promised free; no paid billing is enabled by this code. Original PDFs are preserved unchanged.
+- **Login rate limiting:** 5 failed attempts per email+IP → 15-minute lock (429), in-memory (resets on restart), no permanent lockout.
+- **Password reset:** hashed single-use token, 1-hour expiry, anti-enumeration generic response. No email service yet: reset link is written to the server log for the admin to share via a trusted channel.
+- **Paper upload limit:** 10 MB (frontend, backend validation and multipart config aligned; hosting request limit must allow ≥11MB).

@@ -34,7 +34,8 @@ import java.util.stream.Collectors;
 @Service
 public class QuestionBankService {
 
-    private static final long MAX_FILE = 5L * 1024 * 1024;
+    private static final long MAX_FILE = 10L * 1024 * 1024;
+    private static final long MAX_OCR_FILE = 5L * 1024 * 1024;
     private static final Set<String> ALLOWED_TYPES = Set.of(
             "application/pdf", "image/png", "image/jpeg", "image/webp");
     private static final Set<String> EXAM_TYPES = Set.of(
@@ -48,12 +49,13 @@ public class QuestionBankService {
     private final PaperReportRepository reports;
     private final AuthService auth;
     private final AiService ai;
+    private final OcrUsageLimiter ocrLimiter;
     private final ObjectMapper json;
 
     public QuestionBankService(QuestionPaperRepository papers, BankQuestionRepository questions,
                                QuizAttemptRepository attempts, PaperBookmarkRepository bookmarks,
                                PaperViewHistoryRepository viewHistory, PaperReportRepository reports,
-                               AuthService auth, AiService ai, ObjectMapper json) {
+                               AuthService auth, AiService ai, OcrUsageLimiter ocrLimiter, ObjectMapper json) {
         this.papers = papers;
         this.questions = questions;
         this.attempts = attempts;
@@ -62,6 +64,7 @@ public class QuestionBankService {
         this.reports = reports;
         this.auth = auth;
         this.ai = ai;
+        this.ocrLimiter = ocrLimiter;
         this.json = json;
     }
 
@@ -75,7 +78,7 @@ public class QuestionBankService {
                                      String board, String sourceUrl, String regulation) {
         Student user = auth.requireStudent(userId);
         if (file == null || file.isEmpty()) throw new ApiExceptions.BadRequest("Please choose a PDF or image file.");
-        if (file.getSize() > MAX_FILE) throw new ApiExceptions.BadRequest("File is too large. Please upload under 5 MB.");
+        if (file.getSize() > MAX_FILE) throw new ApiExceptions.BadRequest("File is too large. Please upload under 10 MB.");
         String type = file.getContentType() == null ? "" : file.getContentType().toLowerCase();
         if (!ALLOWED_TYPES.contains(type)) {
             throw new ApiExceptions.BadRequest("Only PDF, PNG, JPG or WebP files are allowed.");
@@ -655,6 +658,61 @@ public class QuestionBankService {
                 p.getExtractionStatus(), p.getExtractionMessage(), p.getPageEstimate(),
                 p.getExtractedText() == null ? "" : p.getExtractedText(),
                 extractedQuestions(p));
+    }
+
+    /**
+     * AI OCR Read for scanned papers (manual button, quota-safe).
+     * Uses Gemini vision when configured; honest message otherwise.
+     */
+    @Transactional
+    public Dtos.PaperTextDto ocrRead(Long userId, Long paperId) {
+        QuestionPaper p = visiblePaper(userId, paperId);
+        if (p.getExtractionStatus() == null) extractInto(p);
+        if ("SUCCESS".equals(p.getExtractionStatus()) || "SUCCESS_OCR".equals(p.getExtractionStatus())) {
+            papers.save(p);
+            return paperText(userId, paperId);
+        }
+        if (p.getData() == null || p.getData().length > MAX_OCR_FILE) {
+            p.setExtractionMessage("AI OCR Read supports files up to 5 MB. This paper is larger, "
+                    + "so OCR was not attempted. The paper is still saved and downloadable.");
+            papers.save(p);
+            return paperText(userId, paperId);
+        }
+        if (!ocrLimiter.tryAcquire(userId)) {
+            p.setExtractionMessage("Daily AI OCR limit reached (5 papers per user per day) to protect "
+                    + "AI usage limits. Please try again tomorrow. The paper is still saved and downloadable.");
+            papers.save(p);
+            return paperText(userId, paperId);
+        }
+        if (!ai.isConfigured()) {
+            p.setExtractionMessage("This paper looks scanned. AI OCR Read needs the Gemini AI key "
+                    + "(AI_API_KEY + AI_BASE_URL) configured on the server; it is not available right now. "
+                    + "The paper is still saved and downloadable.");
+            papers.save(p);
+            return paperText(userId, paperId);
+        }
+        var ocr = ai.ocrDocument(p.getData(), p.getContentType());
+        if (ocr.isEmpty()) {
+            p.setExtractionMessage("AI OCR could not read this paper (the AI service did not return text). "
+                    + "The paper is still saved and downloadable. Please try again later.");
+            papers.save(p);
+            return paperText(userId, paperId);
+        }
+        String text = ocr.get();
+        p.setExtractedText(text);
+        boolean partial = text.length() < 200 || text.contains("[unreadable]");
+        p.setExtractionStatus(partial ? "PARTIAL" : "SUCCESS_OCR");
+        p.setExtractionMessage(partial
+                ? "AI OCR read part of this scanned paper; some text may be missing or marked [unreadable]. Please verify against the original PDF."
+                : "AI OCR read this scanned paper. Please verify questions against the original PDF.");
+        try {
+            p.setExtractedQuestionsJson(json.writeValueAsString(PdfTextExtractor.splitQuestions(text)));
+        } catch (Exception e) {
+            p.setExtractedQuestionsJson("[]");
+        }
+        p.setExtractedAt(java.time.Instant.now());
+        papers.save(p);
+        return paperText(userId, paperId);
     }
 
     /** Force re-extraction (owner/admin only). */

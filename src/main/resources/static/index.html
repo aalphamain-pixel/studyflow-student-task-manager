@@ -53,6 +53,14 @@
         <p class="form-error" id="authError" role="alert"></p>
         <button class="btn btn-primary btn-block" id="authSubmit" type="submit">Log in</button>
       </form>
+      <p class="hint"><button type="button" class="link-btn" id="forgotPasswordBtn">Forgot password?</button></p>
+      <form id="resetForm" hidden>
+        <label>New password
+          <input id="resetNewPassword" type="password" maxlength="100" autocomplete="new-password" placeholder="At least 8 characters" required />
+        </label>
+        <p class="form-error" id="resetError" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit">Set new password</button>
+      </form>
       <p class="hint auth-hint">Your data is private and secure.</p>
     </div>
   </div>
@@ -709,6 +717,7 @@
                 <option value="hard">Hard</option>
               </select>
               <button class="btn btn-ghost" id="qbReaderGenerate" type="button">Generate practice</button>
+              <button class="btn btn-ghost" id="qbReaderOcr" type="button">AI OCR Read</button>
               <button class="btn btn-ghost" id="qbReaderReextract" type="button">Re-read PDF</button>
             </div>
             <div id="qbReaderOutput" class="ai-output" hidden></div>
@@ -736,7 +745,7 @@
                 <label data-qb-up-school hidden>Board<select id="qbUpBoard"><option value="">Select board</option><option value="Tamil Nadu State Board">Tamil Nadu State Board</option><option value="CBSE">CBSE</option><option value="ICSE">ICSE</option><option value="Other">Other</option></select></label>
                 <label>Source URL (official link, if any)<input id="qbUpSource" type="url" maxlength="500" placeholder="https://…" /></label>
                 <label data-qb-up-college>Regulation<input id="qbUpRegulation" type="text" maxlength="60" placeholder="e.g. Regulation 2021" /></label>
-                <label>PDF / image (max 5 MB) * — text PDF works best for AI Read; scanned/photo papers cannot be read (no OCR)<input id="qbUpFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required /></label>
+                <label>PDF / image (max 10 MB) * — text PDF works best for AI Read; scanned papers can use AI OCR Read<input id="qbUpFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required /></label>
               </div>
               <p class="form-error" id="qbUploadError" role="alert"></p>
               <div class="portal-form-actions"><button class="btn btn-primary" type="submit">Upload paper</button></div>

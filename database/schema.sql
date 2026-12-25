@@ -370,3 +370,14 @@ CREATE TABLE IF NOT EXISTS paper_reports (
   CONSTRAINT fk_report_user FOREIGN KEY (reported_by_id) REFERENCES students(id),
   INDEX idx_report_paper (paper_id), INDEX idx_report_status (status)
 );
+
+-- Do-all (additive): password reset tokens (SHA-256 hash only, 1h expiry).
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  student_id BIGINT NOT NULL, token_hash VARCHAR(64) NOT NULL,
+  expires_at TIMESTAMP NOT NULL, used_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_reset_student FOREIGN KEY (student_id) REFERENCES students(id),
+  CONSTRAINT uq_reset_token_hash UNIQUE (token_hash),
+  INDEX idx_reset_student (student_id)
+);

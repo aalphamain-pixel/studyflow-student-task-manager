@@ -3,6 +3,7 @@ package com.studyflow.controller;
 import com.studyflow.dto.Dtos;
 import com.studyflow.security.JwtAuthFilter;
 import com.studyflow.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -25,8 +26,27 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public Dtos.AuthResponse login(@Valid @RequestBody Dtos.LoginRequest request) {
-        return auth.login(request);
+    public Dtos.AuthResponse login(@Valid @RequestBody Dtos.LoginRequest request,
+                                   HttpServletRequest http) {
+        return auth.login(request, clientIp(http));
+    }
+
+    @PostMapping("/forgot-password")
+    public Dtos.MessageResponse forgotPassword(@Valid @RequestBody Dtos.ForgotPasswordRequest request) {
+        return auth.forgotPassword(request.email());
+    }
+
+    @PostMapping("/reset-password")
+    public Dtos.MessageResponse resetPassword(@Valid @RequestBody Dtos.ResetPasswordRequest request) {
+        return auth.resetPassword(request.token(), request.newPassword());
+    }
+
+    private String clientIp(HttpServletRequest http) {
+        String forwarded = http.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return http.getRemoteAddr();
     }
 
     @GetMapping("/me")

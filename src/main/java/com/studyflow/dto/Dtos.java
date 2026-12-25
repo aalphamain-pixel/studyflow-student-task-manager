@@ -34,6 +34,16 @@ public final class Dtos {
             @NotBlank(message = "Please enter your password") String password) {
     }
 
+    public record ForgotPasswordRequest(
+            @NotBlank(message = "Please enter your email") @Email(message = "Please enter a valid email") String email) {
+    }
+
+    public record ResetPasswordRequest(
+            @NotBlank(message = "Reset link is missing its token") String token,
+            @NotBlank(message = "Please choose a new password")
+            @Size(min = 8, max = 100, message = "Password must be at least 8 characters") String newPassword) {
+    }
+
     public record StudentDto(Long id, String name, String email, Student.Role role, boolean verified) {
         public static StudentDto from(Student s) {
             return new StudentDto(s.getId(), s.getName(), s.getEmail(), s.getRole(), s.isVerified());
