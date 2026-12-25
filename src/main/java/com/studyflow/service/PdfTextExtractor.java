@@ -17,7 +17,7 @@ import java.util.zip.Inflater;
  * digitally-created university/school question papers.
  *
  * Honest limits: scanned image PDFs contain no text operators, so they
- * return FAILED_SCANNED_OR_CORRUPT (OCR would need an external service).
+ * return FAILED_SCANNED_OR_CORRUPT (AI OCR Read via Gemini is a separate manual step).
  * PDFs using custom font encodings without a usable mapping may extract
  * partial/garbled text, reported as PARTIAL.
  */
@@ -96,10 +96,10 @@ public final class PdfTextExtractor {
         }
         return new Result(text, FAILED,
                 "No readable text found. This looks like a scanned/image PDF or a corrupted file. "
-                        + "OCR is not available in StudyFlow yet (no OCR service), so AI cannot read it. "
-                        + "Guidance: upload a text-based PDF (typed/exported, not a scan/photo), "
-                        + "or type the questions manually in Practice Questions. The paper itself "
-                        + "is still saved and downloadable.", pages);
+                        + "Use AI OCR Read in the paper reader (Gemini vision, up to 5 attempts "
+                        + "per user per day, PDF up to 5 MB). OCR success is reported only when "
+                        + "text extraction actually succeeds. The paper itself is still saved "
+                        + "and downloadable.", pages);
     }
 
     private static int countPages(String raw) {

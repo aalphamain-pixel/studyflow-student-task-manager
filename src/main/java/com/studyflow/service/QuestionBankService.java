@@ -600,10 +600,10 @@ public class QuestionBankService {
         if (!"application/pdf".equals(p.getContentType())) {
             p.setExtractedText("");
             p.setExtractionStatus(PdfTextExtractor.FAILED);
-            p.setExtractionMessage("Image upload: text reading needs OCR, which is not available "
-                    + "in StudyFlow yet (no OCR service). Guidance: upload a text-based PDF "
-                    + "(exported/typed, not a photo or scan) for AI reading, or type the "
-                    + "questions manually in Practice Questions.");
+            p.setExtractionMessage("Image upload: use AI OCR Read in the paper reader "
+                    + "(Gemini vision, up to 5 attempts per user per day). OCR success is "
+                    + "reported only when text extraction actually succeeds; the original "
+                    + "file stays saved and downloadable either way.");
             p.setPageEstimate(1);
             p.setExtractedQuestionsJson("[]");
             p.setExtractedAt(java.time.Instant.now());

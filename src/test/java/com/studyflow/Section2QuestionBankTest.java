@@ -250,8 +250,8 @@ class Section2QuestionBankTest {
         long scanned = uploadPaper(teacher, subject, 2023, "%PDF-1.4 scanned image only".getBytes());
         JsonNode text = getJson(student, "/api/question-bank/papers/" + scanned + "/text");
         assertThat(text.get("extractionStatus").asText()).isEqualTo("FAILED_SCANNED_OR_CORRUPT");
-        assertThat(text.get("extractionMessage").asText()).contains("OCR is not available");
-        assertThat(text.get("extractionMessage").asText()).contains("text-based PDF");
+        assertThat(text.get("extractionMessage").asText()).contains("AI OCR Read");
+        assertThat(text.get("extractionMessage").asText()).contains("AI OCR Read");
         mvc.perform(get("/api/question-bank/papers/" + scanned + "/download")
                         .header("Authorization", "Bearer " + student))
                 .andExpect(status().isOk());

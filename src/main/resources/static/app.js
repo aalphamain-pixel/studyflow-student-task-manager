@@ -541,11 +541,13 @@ async function loadSuggestions() {
 function showAuth(errorMessage = '') {
   $('authScreen').hidden = false;
   $('appShell').hidden = true;
+  document.body.classList.remove('app-visible');
   $('authError').textContent = errorMessage;
 }
 function showApp() {
   $('authScreen').hidden = true;
   $('appShell').hidden = false;
+  document.body.classList.add('app-visible');
   $('bottomNav').hidden = false;
 }
 function clearSession() {
