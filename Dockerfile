@@ -10,7 +10,9 @@ RUN mvn -q -DskipTests package
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /app/target/student-task-manager.jar app.jar
+RUN useradd --system --home /app studyflow && chown -R studyflow /app
+USER studyflow
 EXPOSE 8080
 # DB_URL, DB_USERNAME, DB_PASSWORD, JWT_SECRET and PORT
 # are provided by the hosting platform / docker-compose.
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-XX:+UseSerialGC", "-jar", "app.jar"]

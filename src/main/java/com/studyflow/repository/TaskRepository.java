@@ -11,6 +11,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     List<Task> findByStudentIdOrderByDueDateAsc(Long studentId);
     Optional<Task> findByIdAndStudentId(Long id, Long studentId);
     long countBySubjectId(Long subjectId);
+    long countBySubjectIdAndStatus(Long subjectId, Task.Status status);
 
     @Modifying
     void deleteBySubject(Subject subject);

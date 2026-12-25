@@ -7,6 +7,8 @@ services:
     name: studyflow-student-task-manager
     runtime: docker
     plan: free
+    region: singapore
+    autoDeploy: true
     healthCheckPath: /actuator/health
     envVars:
       - key: PORT
@@ -19,3 +21,5 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      - key: JPA_DDL_AUTO
+        value: update

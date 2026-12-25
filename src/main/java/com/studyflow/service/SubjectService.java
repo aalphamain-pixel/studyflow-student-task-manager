@@ -67,7 +67,8 @@ public class SubjectService {
         subject.setColor(normaliseColor(request.color()));
         Subject saved = subjects.save(subject);
         long total = tasks.countBySubjectId(subjectId);
-        return Dtos.SubjectDto.from(saved, total, 0);
+        long completed = tasks.countBySubjectIdAndStatus(subjectId, Task.Status.COMPLETED);
+        return Dtos.SubjectDto.from(saved, total, completed);
     }
 
     /** Deletes the subject and its tasks (the UI warns the student first). */
