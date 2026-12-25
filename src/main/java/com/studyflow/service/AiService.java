@@ -47,7 +47,7 @@ import java.util.stream.Collectors;
 public class AiService {
 
     private static final Logger log = LoggerFactory.getLogger(AiService.class);
-    private static final String GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+    private static final String DEFAULT_AI_URL = "https://api.groq.com/openai/v1/chat/completions";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM yyyy");
 
     private static final String SYSTEM_PROMPT = """
@@ -64,17 +64,20 @@ public class AiService {
     private final HttpClient http;
     private final String apiKey;
     private final String model;
+    private final String aiUrl;
 
     public AiService(TaskRepository tasks, SubjectRepository subjects, StudentRepository students,
                      ObjectMapper json,
                      @Value("${AI_API_KEY:}") String apiKey,
-                     @Value("${AI_MODEL:llama-3.3-70b-versatile}") String model) {
+                     @Value("${AI_MODEL:llama-3.3-70b-versatile}") String model,
+                     @Value("${AI_BASE_URL:}") String aiUrl) {
         this.tasks = tasks;
         this.subjects = subjects;
         this.students = students;
         this.json = json;
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.model = model == null || model.isBlank() ? "llama-3.3-70b-versatile" : model.trim();
+        this.aiUrl = aiUrl == null || aiUrl.isBlank() ? DEFAULT_AI_URL : aiUrl.trim();
         this.http = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
@@ -160,7 +163,7 @@ public class AiService {
             messages.addObject().put("role", "system").put("content", SYSTEM_PROMPT);
             messages.addObject().put("role", "user").put("content", userPrompt);
 
-            HttpRequest request = HttpRequest.newBuilder(URI.create(GROQ_URL))
+            HttpRequest request = HttpRequest.newBuilder(URI.create(aiUrl))
                     .timeout(Duration.ofSeconds(30))
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + apiKey)
