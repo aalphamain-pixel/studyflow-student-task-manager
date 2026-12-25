@@ -15,4 +15,8 @@ USER studyflow
 EXPOSE 8080
 # DB_URL, DB_USERNAME, DB_PASSWORD, JWT_SECRET and PORT
 # are provided by the hosting platform / docker-compose.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-XX:+UseSerialGC", "-jar", "app.jar"]
+# Tuned for Render free 512 MB: heap ~55% leaves room for metaspace,
+# code cache, thread stacks, direct buffers and multipart uploads.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=55", "-XX:InitialRAMPercentage=40", \
+  "-XX:MaxMetaspaceSize=160m", "-XX:ReservedCodeCacheSize=64m", "-Xss512k", \
+  "-XX:+UseSerialGC", "-XX:MaxDirectMemorySize=64m", "-jar", "app.jar"]
