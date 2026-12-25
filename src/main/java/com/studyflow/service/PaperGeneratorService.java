@@ -422,7 +422,7 @@ public class PaperGeneratorService {
 
     private List<QuestionPaper> approvedPapers(String subject) {
         return papers.search(QuestionPaper.Status.APPROVED, null, null, null, null, null,
-                null, null, subject, null);
+                null, null, subject, null, null);
     }
 
     /** Repeated topics computed only from stored extracted paper text, with real years. */

@@ -43,9 +43,10 @@ public class QuestionBankController {
                                       @RequestParam(required = false) Boolean bookmarkedOnly,
                                       @RequestParam(required = false) String board,
                                       @RequestParam(required = false) Integer page,
-                                      @RequestParam(required = false) Integer size) {
+                                      @RequestParam(required = false) Integer size,
+                                      @RequestParam(required = false) String subjectCode) {
         return bank.searchPapers(me(), q, level, classLevel, department, semester,
-                examType, year, subject, sort, bookmarkedOnly, board, page, size);
+                examType, year, subject, sort, bookmarkedOnly, board, page, size, subjectCode);
     }
 
     @PostMapping(value = "/papers", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

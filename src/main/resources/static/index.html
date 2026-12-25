@@ -677,20 +677,14 @@
             <div class="qb-level-toggle">
               <button type="button" class="qb-level active" data-qb-level="COLLEGE">College</button>
               <button type="button" class="qb-level" data-qb-level="SCHOOL">School</button>
-              <button type="button" class="qb-level" data-qb-level="">All</button>
             </div>
-            <div class="form-grid">
-              <label>Search<input id="qbSearch" type="search" placeholder="Subject, code, institution…" /></label>
-              <label>Show<select id="qbBookmarkedOnly"><option value="">All papers</option><option value="true">Bookmarked only</option></select></label>
-              <label>Sort<select id="qbSort"><option value="recent">Recently uploaded</option><option value="popular">Most popular</option></select></label>
-              <label data-qb-school>Class<select id="qbClass"><option value="">All classes</option></select></label>
-              <label data-qb-college>Department<input id="qbDept" type="text" placeholder="e.g. CSE" /></label>
-              <label data-qb-college>Semester<select id="qbSem"><option value="">All semesters</option></select></label>
-              <label>Exam type<select id="qbExamType"><option value="">All types</option><option value="TERM">Term</option><option value="MIDTERM">Midterm</option><option value="ANNUAL">Annual</option><option value="MODEL">Model</option><option value="INTERNAL">Internal</option><option value="UNIVERSITY">University</option><option value="OTHER">Other</option></select></label>
-              <label>Year<input id="qbYear" type="number" min="1990" max="2100" placeholder="e.g. 2025" /></label>
-              <label data-qb-school>Board<select id="qbBoard"><option value="">All boards</option><option value="Tamil Nadu State Board">Tamil Nadu State Board</option><option value="CBSE">CBSE</option><option value="ICSE">ICSE</option><option value="Other">Other</option></select></label>
+            <div class="form-grid qb-simple-search">
+              <label data-qb-school hidden>Class<select id="qbClass"><option value="">All classes (6–12)</option></select></label>
+              <label data-qb-school hidden>Board<select id="qbBoard"><option value="">All boards</option><option value="Tamil Nadu State Board">Tamil Nadu State Board</option><option value="CBSE">CBSE</option><option value="ICSE">ICSE</option><option value="Other">Other</option></select></label>
+              <label data-qb-college>Subject code<input id="qbSubjectCode" type="text" placeholder="e.g. CS3451" autocomplete="off" /></label>
+              <label><span id="qbSearchLabel">Subject title</span><input id="qbSearch" type="search" placeholder="e.g. Database Management Systems" autocomplete="off" /></label>
             </div>
-            <div class="portal-form-actions"><button class="btn btn-primary" id="qbSearchBtn" type="button">Search papers</button></div>
+            <div class="portal-form-actions"><button class="btn btn-primary qb-search-btn" id="qbSearchBtn" type="button">Search papers</button></div>
           </article>
           <article class="card" id="qbRecentCard" hidden><div class="card-head"><h2>Recently viewed</h2></div><div id="qbRecent" class="qb-grid"></div></article>
           <article class="card" id="qbBookmarksCard" hidden><div class="card-head"><h2>My bookmarks</h2></div><div id="qbBookmarks" class="qb-grid"></div></article>

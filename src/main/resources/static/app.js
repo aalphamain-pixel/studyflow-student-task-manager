@@ -2312,14 +2312,14 @@ async function loadQbPapers(keepPage) {
   params.set('page', qb.page); params.set('size', 12);
   if (qb.level) params.set('level', qb.level);
   const q = $('qbSearch').value.trim(); if (q) params.set('q', q);
-  params.set('sort', $('qbSort').value);
-  if ($('qbClass').value) params.set('classLevel', $('qbClass').value);
-  if ($('qbDept').value.trim()) params.set('department', $('qbDept').value.trim());
-  if ($('qbSem').value) params.set('semester', $('qbSem').value);
-  if ($('qbExamType').value) params.set('examType', $('qbExamType').value);
-  if ($('qbYear').value) params.set('year', $('qbYear').value);
-  if ($('qbBookmarkedOnly').value) params.set('bookmarkedOnly', $('qbBookmarkedOnly').value);
-  if ($('qbBoard').value) params.set('board', $('qbBoard').value);
+  params.set('sort', 'recent');
+  if (qb.level === 'SCHOOL') {
+    if ($('qbClass').value) params.set('classLevel', $('qbClass').value);
+    if ($('qbBoard').value) params.set('board', $('qbBoard').value);
+  } else if (qb.level === 'COLLEGE') {
+    const code = $('qbSubjectCode').value.trim();
+    if (code) params.set('subjectCode', code);
+  }
   const result = await api(`/api/question-bank/papers?${params}`);
   const papers = result.papers || [];
   qb.totalPages = result.totalPages || 0;
@@ -2416,8 +2416,10 @@ function qbShowTab(tab) {
 function qbApplyLevel() {
   document.querySelectorAll('[data-qb-level]').forEach((b) =>
     b.classList.toggle('active', b.dataset.qbLevel === qb.level));
-  document.querySelectorAll('[data-qb-school]').forEach((el) => { el.hidden = qb.level === 'COLLEGE'; });
-  document.querySelectorAll('[data-qb-college]').forEach((el) => { el.hidden = qb.level === 'SCHOOL'; });
+  document.querySelectorAll('[data-qb-school]').forEach((el) => { el.hidden = qb.level !== 'SCHOOL'; });
+  document.querySelectorAll('[data-qb-college]').forEach((el) => { el.hidden = qb.level !== 'COLLEGE'; });
+  $('qbSearchLabel').textContent = qb.level === 'SCHOOL' ? 'Subject' : 'Subject title';
+  $('qbSearch').placeholder = qb.level === 'SCHOOL' ? 'e.g. Mathematics' : 'e.g. Database Management Systems';
 }
 
 async function qbAiCall(path, button) {
@@ -2659,7 +2661,9 @@ function bindGenerator() {
 
 function bindQuestionBank() {
   for (let c = 6; c <= 12; c++) $('qbClass').insertAdjacentHTML('beforeend', `<option value="${c}">Class ${c}</option>`);
-  for (let s = 1; s <= 12; s++) $('qbSem').insertAdjacentHTML('beforeend', `<option value="${s}">Semester ${s}</option>`);
+  ['qbSearch', 'qbSubjectCode'].forEach((id) => $(id).addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); loadQbPapers().catch((err) => toast(err.message)); }
+  }));
   $('qbUpYear').value = new Date().getFullYear();
   qbApplyLevel();
 

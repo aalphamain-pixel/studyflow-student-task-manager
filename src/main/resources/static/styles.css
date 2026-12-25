@@ -592,6 +592,12 @@ body.dark .qb-hero { background: linear-gradient(135deg, rgba(124,58,237,.28), r
 .qb-level { border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
   border-radius: 14px; padding: .6rem 1.1rem; font-weight: 800; cursor: pointer; min-height: 44px; }
 .qb-level.active { color: #fff; border-color: transparent; background: linear-gradient(135deg, #f59e0b, #ec4899); }
+/* Simple Question Bank search: few, big, easy controls */
+.qb-level-toggle .qb-level { flex: 1 1 140px; min-height: 52px; font-size: 1.05rem; }
+.qb-simple-search label { font-size: 1rem; font-weight: 700; }
+.qb-simple-search input, .qb-simple-search select { min-height: 52px; font-size: 16px; padding: .8rem 1rem; }
+.qb-search-btn { min-height: 52px; font-size: 1.05rem; padding: .8rem 1.6rem; }
+@media (max-width: 640px) { .qb-search-btn { width: 100%; } }
 .qb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; margin: 1rem 0; }
 .qb-paper-card { border-radius: 18px; padding: 1rem; color: #fff; position: relative; overflow: hidden;
   box-shadow: 0 12px 28px rgba(0,0,0,.18); display: grid; gap: .45rem; align-content: start; }

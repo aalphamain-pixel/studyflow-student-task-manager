@@ -144,13 +144,13 @@ public class QuestionBankService {
     public Dtos.PaperPageDto searchPapers(Long userId, String q, String level, Integer classLevel,
                                           String department, Integer semester, String examType,
                                           Integer year, String subject, String sort, Boolean bookmarkedOnly,
-                                          String board, Integer page, Integer size) {
+                                          String board, Integer page, Integer size, String subjectCode) {
         auth.requireStudent(userId);
         List<QuestionPaper> found = papers.search(QuestionPaper.Status.APPROVED,
                 blankToNull(q), level == null ? null : normLevel(level), classLevel,
                 blankToNull(department), semester,
                 examType == null ? null : examType.trim().toUpperCase(), year, blankToNull(subject),
-                blankToNull(board));
+                blankToNull(board), blankToNull(subjectCode));
         Comparator<QuestionPaper> cmp = "popular".equalsIgnoreCase(sort)
                 ? Comparator.comparingLong((QuestionPaper p) -> p.getDownloadCount() + p.getViewCount()).reversed()
                 : Comparator.comparing(QuestionPaper::getCreatedAt).reversed();
@@ -543,7 +543,7 @@ public class QuestionBankService {
         List<Map.Entry<String, Long>> top = topicCounts.entrySet().stream()
                 .sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(10).toList();
         long paperCount = papers.search(QuestionPaper.Status.APPROVED, null, null, null, null,
-                null, null, null, req.subject().trim(), null).size();
+                null, null, null, req.subject().trim(), null, null).size();
         String stats = "Subject: " + req.subject() + ". Approved papers in bank: " + paperCount
                 + ". Approved questions: " + pool.size() + ". Topic frequency: "
                 + (top.isEmpty() ? "no topic data yet" : top.stream()
@@ -768,7 +768,7 @@ public class QuestionBankService {
         List<String> topics = topTopics(text, 10);
 
         List<QuestionPaper> sameSubject = papers.search(QuestionPaper.Status.APPROVED,
-                null, null, null, null, null, null, null, p.getSubject(), null);
+                null, null, null, null, null, null, null, p.getSubject(), null, null);
         Map<String, Set<Integer>> topicYears = new HashMap<>();
         Map<String, Long> topicPapers = new HashMap<>();
         int compared = 0;
