@@ -29,8 +29,14 @@ public final class PdfTextExtractor {
     public static final String SUCCESS = "SUCCESS";
     public static final String PARTIAL = "PARTIAL";
     public static final String FAILED = "FAILED_SCANNED_OR_CORRUPT";
+    public static final String SKIPPED_TOO_LARGE = "SKIPPED_TOO_LARGE";
 
+    /** Above this size extraction is skipped to protect small (512 MB) hosts. */
+    public static final int MAX_EXTRACT_BYTES = 6 * 1024 * 1024;
     private static final int MAX_TEXT = 200_000;
+    /** Content streams larger than this are almost always images — skip decoding. */
+    private static final int MAX_STREAM_BYTES = 1_500_000;
+    private static final int MAX_INFLATED_BYTES = 2_000_000;
 
     private PdfTextExtractor() {
     }
@@ -38,6 +44,14 @@ public final class PdfTextExtractor {
     public static Result extract(byte[] pdf) {
         if (pdf == null || pdf.length < 8) {
             return new Result("", FAILED, "File is empty or too small to be a PDF.", 0);
+        }
+        if (pdf.length > MAX_EXTRACT_BYTES) {
+            return new Result("", SKIPPED_TOO_LARGE,
+                    "This PDF is larger than 6 MB, so automatic text extraction was skipped "
+                            + "to keep the server stable. The paper is still saved and "
+                            + "downloadable. AI OCR Read supports files up to 5 MB, so it "
+                            + "cannot read this file either; please view or download the "
+                            + "original PDF.", 0);
         }
         String head = new String(pdf, 0, Math.min(pdf.length, 1024), StandardCharsets.ISO_8859_1);
         if (!head.contains("%PDF-")) {
@@ -66,6 +80,10 @@ public final class PdfTextExtractor {
             int dataEnd = e;
             while (dataEnd > dataStart && (raw.charAt(dataEnd - 1) == '\n' || raw.charAt(dataEnd - 1) == '\r')) {
                 dataEnd--;
+            }
+            if (dataEnd - dataStart > MAX_STREAM_BYTES) {
+                idx = e + 9;
+                continue;
             }
             byte[] chunk = new byte[dataEnd - dataStart];
             System.arraycopy(pdf, dataStart, chunk, 0, chunk.length);
@@ -123,7 +141,7 @@ public final class PdfTextExtractor {
                     } else {
                         bos.write(buf, 0, n);
                     }
-                    if (bos.size() > 5_000_000) break;
+                    if (bos.size() > MAX_INFLATED_BYTES) break;
                 }
                 inf.end();
                 if (bos.size() > 0) return bos.toString(StandardCharsets.ISO_8859_1);
@@ -139,7 +157,7 @@ public final class PdfTextExtractor {
     private static void extractFromContent(String c, StringBuilder out) {
         List<Object> stack = new ArrayList<>();
         int i = 0, len = c.length();
-        while (i < len) {
+        while (i < len && out.length() <= MAX_TEXT) {
             char ch = c.charAt(i);
             if (ch == '(') {
                 StringBuilder sb = new StringBuilder();

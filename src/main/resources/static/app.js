@@ -2173,6 +2173,7 @@ function qbReadBadge(p) {
   if (p.extractionStatus === 'SUCCESS' || p.extractionStatus === 'SUCCESS_OCR') return '<span class="qb-badge read-ok"> AI readable</span>';
   if (p.extractionStatus === 'PARTIAL') return '<span class="qb-badge read-partial"> Partially readable</span>';
   if (p.extractionStatus === 'FAILED_SCANNED_OR_CORRUPT') return '<span class="qb-badge read-failed"> Scanned/unreadable</span>';
+  if (p.extractionStatus === 'SKIPPED_TOO_LARGE') return '<span class="qb-badge read-partial"> Large file — view original</span>';
   return '';
 }
 
