@@ -2137,7 +2137,7 @@ function bindPortalEvents() {
 
 /* ================= Question Bank & Previous Year Papers ================= */
 
-const qb = { level: 'COLLEGE', tab: 'papers', quiz: [] };
+const qb = { level: 'COLLEGE', tab: 'papers', quiz: [], page: 0, totalPages: 0 };
 
 function qbGrad(subject) {
   let h = 0;
@@ -2167,13 +2167,15 @@ function qbPaperCard(p, mine) {
     <div>${qbStatusBadge(p)} ${qbReadBadge(p)}</div>
     <div class="qb-meta"><strong>${escapeHtml(p.subject)}</strong>${p.subjectCode ? ' (' + escapeHtml(p.subjectCode) + ')' : ''} · ${escapeHtml(p.examType)} · ${p.year}</div>
     <div class="qb-meta">${where}${p.institution ? ' · ' + escapeHtml(p.institution) : ''}</div>
-    <div class="qb-meta">By ${escapeHtml(p.uploadedByName)} · ${p.viewCount} · ⬇ ${p.downloadCount}</div>
+    <div class="qb-meta">By ${escapeHtml(p.uploadedByName)} · ${p.viewCount} · ⬇ ${p.downloadCount}${p.board ? ' · ' + escapeHtml(p.board) : ''}${p.regulation ? ' · ' + escapeHtml(p.regulation) : ''}</div>
+    ${p.sourceUrl ? `<div class="qb-meta">Source: <a href="${escapeHtml(p.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.sourceUrl)}</a></div>` : ''}
     <div class="qb-actions">
       <button type="button" data-qb-view="${p.id}"> View</button>
       <button type="button" data-qb-download="${p.id}">⬇ Download</button>
       <button type="button" data-qb-read="${p.id}"> AI Read</button>
       <button type="button" data-qb-generate="${p.id}"> Generate practice</button>
       <button type="button" data-qb-bookmark="${p.id}" aria-pressed="${!!p.bookmarked}" aria-label="${p.bookmarked ? 'Remove bookmark' : 'Bookmark this paper'}"><svg class="icon" viewBox="0 0 24 24" fill="${p.bookmarked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg> ${p.bookmarked ? 'Bookmarked' : 'Bookmark'}</button>
+      <button type="button" data-qb-report="${p.id}">Report incorrect</button>
       ${mine ? `<button type="button" class="qb-del" data-qb-delete-paper="${p.id}">Delete</button>` : ''}
     </div>
   </article>`;
@@ -2214,8 +2216,10 @@ async function qbOpenFile(id, download) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-async function loadQbPapers() {
+async function loadQbPapers(keepPage) {
+  if (!keepPage) qb.page = 0;
   const params = new URLSearchParams();
+  params.set('page', qb.page); params.set('size', 12);
   if (qb.level) params.set('level', qb.level);
   const q = $('qbSearch').value.trim(); if (q) params.set('q', q);
   params.set('sort', $('qbSort').value);
@@ -2225,10 +2229,17 @@ async function loadQbPapers() {
   if ($('qbExamType').value) params.set('examType', $('qbExamType').value);
   if ($('qbYear').value) params.set('year', $('qbYear').value);
   if ($('qbBookmarkedOnly').value) params.set('bookmarkedOnly', $('qbBookmarkedOnly').value);
-  const papers = await api(`/api/question-bank/papers?${params}`);
+  if ($('qbBoard').value) params.set('board', $('qbBoard').value);
+  const result = await api(`/api/question-bank/papers?${params}`);
+  const papers = result.papers || [];
+  qb.totalPages = result.totalPages || 0;
   $('qbPapers').innerHTML = papers.length
     ? papers.map((p) => qbPaperCard(p, false)).join('')
-    : '<p class="muted">No papers found yet. Upload the first one below!</p>';
+    : '<p class="muted">No papers found for this search yet — this category is currently unavailable. Upload a real paper below!</p>';
+  $('qbPager').hidden = qb.totalPages <= 1;
+  $('qbPageInfo').textContent = `Page ${qb.page + 1} of ${Math.max(qb.totalPages, 1)} · ${result.total} papers`;
+  $('qbPrevPage').disabled = qb.page <= 0;
+  $('qbNextPage').disabled = qb.page + 1 >= qb.totalPages;
   await loadQbRecentBookmarks();
 }
 
@@ -2265,7 +2276,14 @@ async function loadQbMine() {
 }
 
 async function loadQbAdmin() {
-  const data = await api('/api/question-bank/admin/pending');
+  const [data, reports] = await Promise.all([
+    api('/api/question-bank/admin/pending'), api('/api/question-bank/admin/reports')]);
+  $('qbReports').innerHTML = reports.length
+    ? reports.map((r) => `<div class="qb-question"><strong>${escapeHtml(r.paperTitle)}</strong>
+        <span class="muted">reported by ${escapeHtml(r.reportedByName)} · ${escapeHtml(r.status)}</span>
+        <div>${escapeHtml(r.reason)}</div>
+        ${r.status === 'OPEN' ? `<button class="small-btn" type="button" data-qb-resolve-report="${r.id}">Mark resolved</button>` : ''}</div>`).join('')
+    : '<p class="muted">No reports.</p>';
   $('qbPendingPapers').innerHTML = data.papers.length
     ? data.papers.map((p) => qbPaperCard(p, false) +
         `<div class="portal-form-actions"><button class="btn btn-primary" type="button" data-qb-approve-paper="${p.id}"> Approve</button><button class="btn btn-danger" type="button" data-qb-reject-paper="${p.id}"> Reject</button></div>`).join('')
@@ -2563,6 +2581,8 @@ function bindQuestionBank() {
       loadQbPapers().catch((e) => toast(e.message));
     }));
   $('qbSearchBtn').addEventListener('click', () => loadQbPapers().catch((e) => toast(e.message)));
+  $('qbPrevPage').addEventListener('click', () => { if (qb.page > 0) { qb.page--; loadQbPapers(true).catch((e) => toast(e.message)); } });
+  $('qbNextPage').addEventListener('click', () => { if (qb.page + 1 < qb.totalPages) { qb.page++; loadQbPapers(true).catch((e) => toast(e.message)); } });
   $('qbQSearchBtn').addEventListener('click', () => loadQbQuestions().catch((e) => toast(e.message)));
   $('qbUpLevel').addEventListener('change', () => {
     const school = $('qbUpLevel').value === 'SCHOOL';
@@ -2586,6 +2606,9 @@ function bindQuestionBank() {
     form.append('subjectCode', $('qbUpCode').value.trim());
     form.append('examType', $('qbUpExamType').value);
     form.append('year', $('qbUpYear').value);
+    form.append('board', $('qbUpBoard').value);
+    form.append('sourceUrl', $('qbUpSource').value.trim());
+    form.append('regulation', $('qbUpRegulation').value.trim());
     try {
       const res = await fetch('/api/question-bank/papers', {
         method: 'POST', body: form,
@@ -2752,6 +2775,25 @@ function bindQuestionBank() {
       try {
         await qbOpenReader(generate.dataset.qbGenerate);
         $('qbReaderGenerate').click();
+      } catch (error) { toast(error.message); }
+    }
+    const report = event.target.closest('[data-qb-report]');
+    if (report) {
+      const reason = window.prompt('Why is this paper incorrect? (wrong subject/year, duplicate, unauthorized…)');
+      if (reason && reason.trim()) {
+        try {
+          await api(`/api/question-bank/papers/${report.dataset.qbReport}/report`, {
+            method: 'POST', body: JSON.stringify({ reason: reason.trim() })
+          });
+          toast('Thank you — admin will review this paper.');
+        } catch (error) { toast(error.message); }
+      }
+    }
+    const resolve = event.target.closest('[data-qb-resolve-report]');
+    if (resolve) {
+      try {
+        await api(`/api/question-bank/admin/reports/${resolve.dataset.qbResolveReport}/resolve`, { method: 'PUT' });
+        toast('Report resolved'); await loadQbAdmin();
       } catch (error) { toast(error.message); }
     }
     const view = event.target.closest('[data-qb-view]');

@@ -985,7 +985,7 @@ class StudyFlowApiTest {
                 .get("id").asLong();
         mvc.perform(get("/api/question-bank/papers?subject=Java")
                         .header("Authorization", teacherAuth))
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.papers.length()").value(0));
         // Pending paper file hidden from others, visible to uploader
         mvc.perform(get("/api/question-bank/papers/" + pendingId + "/view")
                         .header("Authorization", teacherAuth))
@@ -1004,14 +1004,14 @@ class StudyFlowApiTest {
         // Search/filter finds teacher paper; download increments counter
         mvc.perform(get("/api/question-bank/papers?q=CS3451&level=COLLEGE&semester=5")
                         .header("Authorization", studentAuth))
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.papers.length()").value(1));
         mvc.perform(get("/api/question-bank/papers/" + paperId + "/download")
                         .header("Authorization", studentAuth))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_PDF));
         mvc.perform(get("/api/question-bank/papers?subject=DBMS&sort=popular")
                         .header("Authorization", studentAuth))
-                .andExpect(jsonPath("$[0].downloadCount").value(1));
+                .andExpect(jsonPath("$.papers[0].downloadCount").value(1));
 
         // Non-admin cannot moderate; admin approves student paper
         mvc.perform(put("/api/question-bank/admin/papers/" + pendingId)
@@ -1030,7 +1030,7 @@ class StudyFlowApiTest {
                 .andExpect(jsonPath("$.status").value("APPROVED"));
         mvc.perform(get("/api/question-bank/papers?subject=Java")
                         .header("Authorization", teacherAuth))
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.papers.length()").value(1));
 
         // Teacher adds MCQ question (verified); student question pending
         MvcResult q = mvc.perform(post("/api/question-bank/questions")
@@ -1209,8 +1209,10 @@ class StudyFlowApiTest {
                 .andExpect(jsonPath("$.extractionStatus").value("FAILED_SCANNED_OR_CORRUPT"));
 
         // Student pending paper: extracted text hidden from others
+        byte[] mineBytes = java.util.Arrays.copyOf(pdf2025, pdf2025.length + 20);
+        System.arraycopy("%student-copy".getBytes(), 0, mineBytes, pdf2025.length, 13);
         MockMultipartFile studentPdf = new MockMultipartFile("file", "mine.pdf",
-                "application/pdf", pdf2025);
+                "application/pdf", mineBytes);
         MvcResult mine = mvc.perform(multipart("/api/question-bank/papers").file(studentPdf)
                         .param("academicLevel", "COLLEGE").param("subject", "DBMSReader")
                         .param("examType", "INTERNAL").param("year", "2025")

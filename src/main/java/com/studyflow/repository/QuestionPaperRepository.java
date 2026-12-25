@@ -6,10 +6,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface QuestionPaperRepository extends JpaRepository<QuestionPaper, Long> {
     List<QuestionPaper> findByUploadedByIdOrderByCreatedAtDesc(Long userId);
     List<QuestionPaper> findByStatusOrderByCreatedAtDesc(QuestionPaper.Status status);
+    Optional<QuestionPaper> findFirstByFileHashAndStatusNot(String fileHash, QuestionPaper.Status status);
 
     @Query("select p from QuestionPaper p join fetch p.uploadedBy where p.status = :status " +
             "and (:level is null or p.academicLevel = :level) " +
@@ -19,6 +21,7 @@ public interface QuestionPaperRepository extends JpaRepository<QuestionPaper, Lo
             "and (:year is null or p.year = :year) " +
             "and (:subject is null or lower(p.subject) = lower(:subject)) " +
             "and (:department is null or lower(p.department) = lower(:department)) " +
+            "and (:board is null or lower(coalesce(p.board,'')) = lower(:board)) " +
             "and (:q is null or lower(p.title) like lower(concat('%',:q,'%')) " +
             "  or lower(p.subject) like lower(concat('%',:q,'%')) " +
             "  or lower(coalesce(p.subjectCode,'')) like lower(concat('%',:q,'%')) " +
@@ -30,5 +33,5 @@ public interface QuestionPaperRepository extends JpaRepository<QuestionPaper, Lo
                                @Param("semester") Integer semester,
                                @Param("examType") String examType,
                                @Param("year") Integer year,
-                               @Param("subject") String subject);
+                               @Param("subject") String subject, @Param("board") String board);
 }

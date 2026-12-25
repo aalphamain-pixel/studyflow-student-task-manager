@@ -295,7 +295,7 @@ class Section3FunctionalTest {
         mvc.perform(get("/api/question-bank/papers/" + paperId + "/view")
                         .header("Authorization", "Bearer " + teacher))
                 .andExpect(status().isOk());
-        JsonNode found = getJson(teacher, "/api/question-bank/papers?q=" + subject);
+        JsonNode found = getJson(teacher, "/api/question-bank/papers?q=" + subject).get("papers");
         assertThat(found.get(0).get("viewCount").asLong()).isGreaterThanOrEqualTo(1);
 
         // Practice question add -> mine -> quiz -> history -> delete
@@ -318,7 +318,7 @@ class Section3FunctionalTest {
 
         call(teacher, delete("/api/question-bank/questions/" + questionId), 204);
         call(teacher, delete("/api/question-bank/papers/" + paperId), 204);
-        assertThat(getJson(teacher, "/api/question-bank/papers?q=" + subject).size()).isEqualTo(0);
+        assertThat(getJson(teacher, "/api/question-bank/papers?q=" + subject).get("papers").size()).isEqualTo(0);
     }
 
     /* ---------- Admin: teachers list + verify toggle, pending queue ---------- */

@@ -7,12 +7,14 @@ import com.studyflow.exception.ApiExceptions;
 import com.studyflow.model.BankQuestion;
 import com.studyflow.model.PaperBookmark;
 import com.studyflow.model.PaperViewHistory;
+import com.studyflow.model.PaperReport;
 import com.studyflow.model.QuestionPaper;
 import com.studyflow.model.QuizAttempt;
 import com.studyflow.model.Student;
 import com.studyflow.repository.BankQuestionRepository;
 import com.studyflow.repository.PaperBookmarkRepository;
 import com.studyflow.repository.PaperViewHistoryRepository;
+import com.studyflow.repository.PaperReportRepository;
 import com.studyflow.repository.QuestionPaperRepository;
 import com.studyflow.repository.QuizAttemptRepository;
 import org.springframework.stereotype.Service;
@@ -43,19 +45,21 @@ public class QuestionBankService {
     private final QuizAttemptRepository attempts;
     private final PaperBookmarkRepository bookmarks;
     private final PaperViewHistoryRepository viewHistory;
+    private final PaperReportRepository reports;
     private final AuthService auth;
     private final AiService ai;
     private final ObjectMapper json;
 
     public QuestionBankService(QuestionPaperRepository papers, BankQuestionRepository questions,
                                QuizAttemptRepository attempts, PaperBookmarkRepository bookmarks,
-                               PaperViewHistoryRepository viewHistory, AuthService auth,
-                               AiService ai, ObjectMapper json) {
+                               PaperViewHistoryRepository viewHistory, PaperReportRepository reports,
+                               AuthService auth, AiService ai, ObjectMapper json) {
         this.papers = papers;
         this.questions = questions;
         this.attempts = attempts;
         this.bookmarks = bookmarks;
         this.viewHistory = viewHistory;
+        this.reports = reports;
         this.auth = auth;
         this.ai = ai;
         this.json = json;
@@ -67,7 +71,8 @@ public class QuestionBankService {
     public Dtos.PaperDto uploadPaper(Long userId, MultipartFile file, String title,
                                      String academicLevel, String institution, String department,
                                      Integer classLevel, String course, Integer semester,
-                                     String subject, String subjectCode, String examType, Integer year) {
+                                     String subject, String subjectCode, String examType, Integer year,
+                                     String board, String sourceUrl, String regulation) {
         Student user = auth.requireStudent(userId);
         if (file == null || file.isEmpty()) throw new ApiExceptions.BadRequest("Please choose a PDF or image file.");
         if (file.getSize() > MAX_FILE) throw new ApiExceptions.BadRequest("File is too large. Please upload under 5 MB.");
@@ -101,11 +106,29 @@ public class QuestionBankService {
         p.setFileName(FileNames.sanitize(file.getOriginalFilename(), "paper.pdf"));
         p.setContentType(type);
         p.setSizeBytes(file.getSize());
+        byte[] bytes;
         try {
-            p.setData(file.getBytes());
+            bytes = file.getBytes();
         } catch (IOException e) {
             throw new ApiExceptions.BadRequest("Could not read the uploaded file. Please try again.");
         }
+        // Duplicate detection: exact same file already in the bank -> 409.
+        String hash = sha256(bytes);
+        papers.findFirstByFileHashAndStatusNot(hash, QuestionPaper.Status.REJECTED)
+                .ifPresent(existing -> {
+                    throw new ApiExceptions.Conflict("This exact file is already in the Question Bank as \""
+                            + existing.getTitle() + "\" (" + existing.getSubject() + ", "
+                            + existing.getYear() + "). Duplicate upload blocked.");
+                });
+        p.setData(bytes);
+        p.setFileHash(hash);
+        p.setBoard(blankToNull(board));
+        String src = blankToNull(sourceUrl);
+        if (src != null && !(src.startsWith("https://") || src.startsWith("http://"))) {
+            throw new ApiExceptions.BadRequest("Source URL must start with http:// or https://");
+        }
+        p.setSourceUrl(src);
+        p.setRegulation(blankToNull(regulation));
         extractInto(p);
         p.setUploadedBy(user);
         boolean trusted = user.getRole() == Student.Role.TEACHER || user.getRole() == Student.Role.ADMIN;
@@ -115,21 +138,74 @@ public class QuestionBankService {
     }
 
     @Transactional(readOnly = true)
-    public List<Dtos.PaperDto> searchPapers(Long userId, String q, String level, Integer classLevel,
-                                            String department, Integer semester, String examType,
-                                            Integer year, String subject, String sort, Boolean bookmarkedOnly) {
+    public Dtos.PaperPageDto searchPapers(Long userId, String q, String level, Integer classLevel,
+                                          String department, Integer semester, String examType,
+                                          Integer year, String subject, String sort, Boolean bookmarkedOnly,
+                                          String board, Integer page, Integer size) {
         auth.requireStudent(userId);
         List<QuestionPaper> found = papers.search(QuestionPaper.Status.APPROVED,
                 blankToNull(q), level == null ? null : normLevel(level), classLevel,
                 blankToNull(department), semester,
-                examType == null ? null : examType.trim().toUpperCase(), year, blankToNull(subject));
+                examType == null ? null : examType.trim().toUpperCase(), year, blankToNull(subject),
+                blankToNull(board));
         Comparator<QuestionPaper> cmp = "popular".equalsIgnoreCase(sort)
                 ? Comparator.comparingLong((QuestionPaper p) -> p.getDownloadCount() + p.getViewCount()).reversed()
                 : Comparator.comparing(QuestionPaper::getCreatedAt).reversed();
         Set<Long> marked = bookmarkedIds(userId);
-        return found.stream()
+        List<QuestionPaper> all = found.stream()
                 .filter(paper -> !Boolean.TRUE.equals(bookmarkedOnly) || marked.contains(paper.getId()))
-                .sorted(cmp).limit(200).map(paper -> toDto(paper, marked, null)).toList();
+                .sorted(cmp).toList();
+        int pg = page == null || page < 0 ? 0 : page;
+        int sz = size == null || size < 1 ? 20 : Math.min(size, 100);
+        int from = Math.min(pg * sz, all.size());
+        int to = Math.min(from + sz, all.size());
+        int totalPages = (int) Math.ceil((double) all.size() / sz);
+        return new Dtos.PaperPageDto(
+                all.subList(from, to).stream().map(paper -> toDto(paper, marked, null)).toList(),
+                all.size(), pg, sz, totalPages);
+    }
+
+    /* ---------------- Report incorrect paper (QB audit) ---------------- */
+
+    @Transactional
+    public Dtos.PaperReportDto reportPaper(Long userId, Long paperId, String reason) {
+        Student user = auth.requireStudent(userId);
+        QuestionPaper paper = visiblePaper(userId, paperId);
+        PaperReport r = new PaperReport();
+        r.setPaper(paper);
+        r.setReportedBy(user);
+        r.setReason(reason.trim());
+        return toDto(reports.save(r));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Dtos.PaperReportDto> paperReports(Long userId) {
+        requireAdmin(userId);
+        return reports.findAllByOrderByCreatedAtDesc().stream().map(this::toDto).toList();
+    }
+
+    @Transactional
+    public Dtos.PaperReportDto resolveReport(Long userId, Long reportId) {
+        requireAdmin(userId);
+        PaperReport r = reports.findById(reportId)
+                .orElseThrow(() -> new ApiExceptions.NotFound("Report not found."));
+        r.setStatus(PaperReport.Status.RESOLVED);
+        r.setResolvedAt(java.time.Instant.now());
+        return toDto(reports.save(r));
+    }
+
+    private Dtos.PaperReportDto toDto(PaperReport r) {
+        return new Dtos.PaperReportDto(r.getId(), r.getPaper().getId(), r.getPaper().getTitle(),
+                r.getReportedBy().getName(), r.getReason(), r.getStatus().name(), r.getCreatedAt());
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            return null;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -169,6 +245,7 @@ public class QuestionBankService {
         }
         bookmarks.deleteByPaperId(paperId);
         viewHistory.deleteByPaperId(paperId);
+        reports.deleteByPaperId(paperId);
         papers.delete(p);
     }
 
@@ -463,7 +540,7 @@ public class QuestionBankService {
         List<Map.Entry<String, Long>> top = topicCounts.entrySet().stream()
                 .sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(10).toList();
         long paperCount = papers.search(QuestionPaper.Status.APPROVED, null, null, null, null,
-                null, null, null, req.subject().trim()).size();
+                null, null, null, req.subject().trim(), null).size();
         String stats = "Subject: " + req.subject() + ". Approved papers in bank: " + paperCount
                 + ". Approved questions: " + pool.size() + ". Topic frequency: "
                 + (top.isEmpty() ? "no topic data yet" : top.stream()
@@ -633,7 +710,7 @@ public class QuestionBankService {
         List<String> topics = topTopics(text, 10);
 
         List<QuestionPaper> sameSubject = papers.search(QuestionPaper.Status.APPROVED,
-                null, null, null, null, null, null, null, p.getSubject());
+                null, null, null, null, null, null, null, p.getSubject(), null);
         Map<String, Set<Integer>> topicYears = new HashMap<>();
         Map<String, Long> topicPapers = new HashMap<>();
         int compared = 0;
@@ -812,7 +889,8 @@ public class QuestionBankService {
                 p.getSizeBytes(), p.getUploadedBy().getName(), p.getUploadedBy().getId(),
                 p.isVerified(), p.getStatus().name(), p.getDownloadCount(), p.getViewCount(),
                 p.getCreatedAt(), p.getExtractionStatus(), p.getPageEstimate(),
-                bookmarked.contains(p.getId()), lastViewedAt);
+                bookmarked.contains(p.getId()), lastViewedAt,
+                p.getBoard(), p.getSourceUrl(), p.getRegulation());
     }
 
     private Dtos.BankQuestionDto toDto(BankQuestion b) {

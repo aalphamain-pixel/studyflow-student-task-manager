@@ -31,7 +31,7 @@ public class QuestionBankController {
 
     /* Papers */
     @GetMapping("/papers")
-    public List<Dtos.PaperDto> papers(@RequestParam(required = false) String q,
+    public Dtos.PaperPageDto papers(@RequestParam(required = false) String q,
                                       @RequestParam(required = false) String level,
                                       @RequestParam(required = false) Integer classLevel,
                                       @RequestParam(required = false) String department,
@@ -40,9 +40,12 @@ public class QuestionBankController {
                                       @RequestParam(required = false) Integer year,
                                       @RequestParam(required = false) String subject,
                                       @RequestParam(required = false) String sort,
-                                      @RequestParam(required = false) Boolean bookmarkedOnly) {
+                                      @RequestParam(required = false) Boolean bookmarkedOnly,
+                                      @RequestParam(required = false) String board,
+                                      @RequestParam(required = false) Integer page,
+                                      @RequestParam(required = false) Integer size) {
         return bank.searchPapers(me(), q, level, classLevel, department, semester,
-                examType, year, subject, sort, bookmarkedOnly);
+                examType, year, subject, sort, bookmarkedOnly, board, page, size);
     }
 
     @PostMapping(value = "/papers", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -58,10 +61,13 @@ public class QuestionBankController {
             @RequestParam String subject,
             @RequestParam(required = false) String subjectCode,
             @RequestParam(required = false) String examType,
-            @RequestParam(required = false) Integer year) {
+            @RequestParam(required = false) Integer year,
+            @RequestParam(required = false) String board,
+            @RequestParam(required = false) String sourceUrl,
+            @RequestParam(required = false) String regulation) {
         return ResponseEntity.status(HttpStatus.CREATED).body(bank.uploadPaper(me(), file, title,
                 academicLevel, institution, department, classLevel, course, semester,
-                subject, subjectCode, examType, year));
+                subject, subjectCode, examType, year, board, sourceUrl, regulation));
     }
 
     /* Bookmarks & recently viewed (Section 2) — own-only */
@@ -93,6 +99,22 @@ public class QuestionBankController {
     @GetMapping("/papers/{id}/download")
     public ResponseEntity<byte[]> downloadPaper(@PathVariable Long id) {
         return fileResponse(bank.paperFile(me(), id, true), true);
+    }
+
+    @PostMapping("/papers/{id}/report")
+    public ResponseEntity<Dtos.PaperReportDto> reportPaper(@PathVariable Long id,
+            @Valid @RequestBody Dtos.ReportPaperRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(bank.reportPaper(me(), id, request.reason()));
+    }
+
+    @GetMapping("/admin/reports")
+    public List<Dtos.PaperReportDto> paperReports() {
+        return bank.paperReports(me());
+    }
+
+    @PutMapping("/admin/reports/{id}/resolve")
+    public Dtos.PaperReportDto resolveReport(@PathVariable Long id) {
+        return bank.resolveReport(me(), id);
     }
 
     @DeleteMapping("/papers/{id}")

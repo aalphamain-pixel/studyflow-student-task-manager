@@ -53,7 +53,9 @@ class Section2QuestionBankTest {
     }
 
     private long uploadPaper(String token, String subject, int year, byte[] pdf) throws Exception {
-        MockMultipartFile file = new MockMultipartFile("file", "paper.pdf", "application/pdf", pdf);
+        byte[] unique = java.util.Arrays.copyOf(pdf, pdf.length + 40);
+        System.arraycopy(("%" + UUID.randomUUID()).getBytes(), 0, unique, pdf.length, 37);
+        MockMultipartFile file = new MockMultipartFile("file", "paper.pdf", "application/pdf", unique);
         MvcResult r = mvc.perform(multipart("/api/question-bank/papers").file(file)
                         .param("title", subject + " " + year).param("academicLevel", "COLLEGE")
                         .param("subject", subject).param("examType", "UNIVERSITY")
@@ -118,16 +120,16 @@ class Section2QuestionBankTest {
         assertThat(ids(getJson(student, "/api/question-bank/papers/bookmarks")))
                 .containsExactly(paperId);
         JsonNode search = getJson(student,
-                "/api/question-bank/papers?subject=" + subject + "&bookmarkedOnly=true");
+                "/api/question-bank/papers?subject=" + subject + "&bookmarkedOnly=true").get("papers");
         assertThat(ids(search)).containsExactly(paperId);
         assertThat(search.get(0).get("bookmarked").asBoolean()).isTrue();
 
         // Isolation: other student has no bookmarks and sees bookmarked=false.
         assertThat(ids(getJson(other, "/api/question-bank/papers/bookmarks"))).isEmpty();
-        JsonNode otherSearch = getJson(other, "/api/question-bank/papers?subject=" + subject);
+        JsonNode otherSearch = getJson(other, "/api/question-bank/papers?subject=" + subject).get("papers");
         assertThat(otherSearch.get(0).get("bookmarked").asBoolean()).isFalse();
         assertThat(ids(getJson(other,
-                "/api/question-bank/papers?subject=" + subject + "&bookmarkedOnly=true"))).isEmpty();
+                "/api/question-bank/papers?subject=" + subject + "&bookmarkedOnly=true").get("papers"))).isEmpty();
 
         // Toggle off -> gone.
         mvc.perform(post("/api/question-bank/papers/" + paperId + "/bookmark")
@@ -201,7 +203,7 @@ class Section2QuestionBankTest {
         long studentPaper = uploadPaper(student, subject, 2024, makePdf(
                 "Q1. Explain normalization and database design normal forms."));
 
-        JsonNode visible = getJson(other, "/api/question-bank/papers?subject=" + subject);
+        JsonNode visible = getJson(other, "/api/question-bank/papers?subject=" + subject).get("papers");
         assertThat(ids(visible)).containsExactly(teacherPaper);
         // Student cannot bookmark the hidden pending paper of... own is allowed, other's is 404.
         mvc.perform(post("/api/question-bank/papers/" + studentPaper + "/bookmark")

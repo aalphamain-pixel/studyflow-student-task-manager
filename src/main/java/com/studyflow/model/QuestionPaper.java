@@ -52,6 +52,12 @@ public class QuestionPaper {
     @Column(name = "page_estimate") private Integer pageEstimate;
     @Lob @Column(name = "extracted_questions_json", columnDefinition = "LONGTEXT") private String extractedQuestionsJson;
 
+    // QB audit: provenance + duplicate detection (additive, nullable for old rows)
+    @Column(length = 60) private String board;
+    @Column(name = "source_url", length = 500) private String sourceUrl;
+    @Column(length = 60) private String regulation;
+    @Column(name = "file_hash", length = 64) private String fileHash;
+
     public Long getId() { return id; }
     public String getTitle() { return title; } public void setTitle(String v) { title = v; }
     public String getAcademicLevel() { return academicLevel; } public void setAcademicLevel(String v) { academicLevel = v; }
@@ -80,4 +86,8 @@ public class QuestionPaper {
     public Instant getExtractedAt() { return extractedAt; } public void setExtractedAt(Instant v) { extractedAt = v; }
     public Integer getPageEstimate() { return pageEstimate; } public void setPageEstimate(Integer v) { pageEstimate = v; }
     public String getExtractedQuestionsJson() { return extractedQuestionsJson; } public void setExtractedQuestionsJson(String v) { extractedQuestionsJson = v; }
+    public String getBoard() { return board; } public void setBoard(String v) { board = v; }
+    public String getSourceUrl() { return sourceUrl; } public void setSourceUrl(String v) { sourceUrl = v; }
+    public String getRegulation() { return regulation; } public void setRegulation(String v) { regulation = v; }
+    public String getFileHash() { return fileHash; } public void setFileHash(String v) { fileHash = v; }
 }

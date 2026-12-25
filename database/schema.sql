@@ -354,3 +354,19 @@ CREATE TABLE IF NOT EXISTS paper_view_history (
   CONSTRAINT uq_viewhist_user_paper UNIQUE (user_id, paper_id),
   INDEX idx_viewhist_user (user_id), INDEX idx_viewhist_paper (paper_id)
 );
+
+-- QB audit (additive): provenance + duplicate hash on papers, report-incorrect.
+-- Existing rows keep NULL board/source_url/regulation/file_hash (hash filled on new uploads).
+-- ALTER TABLE question_papers ADD COLUMN board VARCHAR(60);
+-- ALTER TABLE question_papers ADD COLUMN source_url VARCHAR(500);
+-- ALTER TABLE question_papers ADD COLUMN regulation VARCHAR(60);
+-- ALTER TABLE question_papers ADD COLUMN file_hash VARCHAR(64);
+CREATE TABLE IF NOT EXISTS paper_reports (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  paper_id BIGINT NOT NULL, reported_by_id BIGINT NOT NULL,
+  reason VARCHAR(500) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'OPEN',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, resolved_at TIMESTAMP NULL,
+  CONSTRAINT fk_report_paper FOREIGN KEY (paper_id) REFERENCES question_papers(id),
+  CONSTRAINT fk_report_user FOREIGN KEY (reported_by_id) REFERENCES students(id),
+  INDEX idx_report_paper (paper_id), INDEX idx_report_status (status)
+);

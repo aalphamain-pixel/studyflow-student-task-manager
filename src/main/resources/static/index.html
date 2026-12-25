@@ -680,12 +680,18 @@
               <label data-qb-college>Semester<select id="qbSem"><option value="">All semesters</option></select></label>
               <label>Exam type<select id="qbExamType"><option value="">All types</option><option value="TERM">Term</option><option value="MIDTERM">Midterm</option><option value="ANNUAL">Annual</option><option value="MODEL">Model</option><option value="INTERNAL">Internal</option><option value="UNIVERSITY">University</option><option value="OTHER">Other</option></select></label>
               <label>Year<input id="qbYear" type="number" min="1990" max="2100" placeholder="e.g. 2025" /></label>
+              <label data-qb-school>Board<select id="qbBoard"><option value="">All boards</option><option value="Tamil Nadu State Board">Tamil Nadu State Board</option><option value="CBSE">CBSE</option><option value="ICSE">ICSE</option><option value="Other">Other</option></select></label>
             </div>
             <div class="portal-form-actions"><button class="btn btn-primary" id="qbSearchBtn" type="button">Search papers</button></div>
           </article>
           <article class="card" id="qbRecentCard" hidden><div class="card-head"><h2>Recently viewed</h2></div><div id="qbRecent" class="qb-grid"></div></article>
           <article class="card" id="qbBookmarksCard" hidden><div class="card-head"><h2>My bookmarks</h2></div><div id="qbBookmarks" class="qb-grid"></div></article>
           <div id="qbPapers" class="qb-grid"></div>
+          <div class="portal-form-actions" id="qbPager" hidden>
+            <button class="btn btn-ghost" id="qbPrevPage" type="button">Previous</button>
+            <span class="muted" id="qbPageInfo"></span>
+            <button class="btn btn-ghost" id="qbNextPage" type="button">Next</button>
+          </div>
           <article class="card qb-reader" id="qbReader" hidden>
             <div class="card-head"><h2 id="qbReaderTitle">AI PDF Reader</h2>
               <button class="btn btn-ghost" id="qbReaderClose" type="button">Close</button></div>
@@ -727,6 +733,9 @@
                 <label data-qb-up-college>Semester<input id="qbUpSem" type="number" min="1" max="12" /></label>
                 <label>Exam type<select id="qbUpExamType"><option value="UNIVERSITY">University</option><option value="INTERNAL">Internal</option><option value="TERM">Term</option><option value="MIDTERM">Midterm</option><option value="ANNUAL">Annual</option><option value="MODEL">Model</option><option value="OTHER">Other</option></select></label>
                 <label>Year *<input id="qbUpYear" type="number" min="1990" max="2100" required /></label>
+                <label data-qb-up-school hidden>Board<select id="qbUpBoard"><option value="">Select board</option><option value="Tamil Nadu State Board">Tamil Nadu State Board</option><option value="CBSE">CBSE</option><option value="ICSE">ICSE</option><option value="Other">Other</option></select></label>
+                <label>Source URL (official link, if any)<input id="qbUpSource" type="url" maxlength="500" placeholder="https://…" /></label>
+                <label data-qb-up-college>Regulation<input id="qbUpRegulation" type="text" maxlength="60" placeholder="e.g. Regulation 2021" /></label>
                 <label>PDF / image (max 5 MB) * — text PDF works best for AI Read; scanned/photo papers cannot be read (no OCR)<input id="qbUpFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required /></label>
               </div>
               <p class="form-error" id="qbUploadError" role="alert"></p>
@@ -864,6 +873,7 @@
         <!-- Admin moderation -->
         <div class="qb-pane" id="qb-pane-admin" hidden>
           <article class="card"><div class="card-head"><h2>Pending papers</h2></div><div id="qbPendingPapers" class="qb-grid"></div></article>
+          <article class="card"><div class="card-head"><h2>Reported papers</h2></div><div id="qbReports" class="mini-list"></div></article>
           <article class="card"><div class="card-head"><h2>Pending questions</h2></div><div id="qbPendingQuestions" class="mini-list"></div></article>
         </div>
       </section>

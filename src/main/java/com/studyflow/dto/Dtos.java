@@ -349,7 +349,23 @@ public final class Dtos {
                            String uploadedByName, Long uploadedById, boolean verified, String status,
                            long downloadCount, long viewCount, Instant createdAt,
                            String extractionStatus, Integer pageEstimate,
-                           boolean bookmarked, Instant lastViewedAt) {
+                           boolean bookmarked, Instant lastViewedAt,
+                           String board, String sourceUrl, String regulation) {
+    }
+
+    /** Paginated paper search result (QB audit). */
+    public record PaperPageDto(java.util.List<PaperDto> papers, long total,
+                               int page, int size, int totalPages) {
+    }
+
+    public record ReportPaperRequest(
+            @jakarta.validation.constraints.NotBlank(message = "Please give a reason")
+            @jakarta.validation.constraints.Size(max = 500) String reason) {
+    }
+
+    public record PaperReportDto(Long id, Long paperId, String paperTitle,
+                                 String reportedByName, String reason, String status,
+                                 Instant createdAt) {
     }
 
     /** Extracted text + split questions for the AI PDF Reader. */

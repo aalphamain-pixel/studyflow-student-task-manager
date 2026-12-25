@@ -53,7 +53,7 @@ public class BackupService {
                          AppNotificationRepository notifications, GradingConfigRepository grading, QuestionPaperRepository papers,
                          BankQuestionRepository bankQuestions, QuizAttemptRepository quizAttempts,
                          GeneratedPaperRepository generatedPapers, PaperBookmarkRepository paperBookmarks,
-                         PaperViewHistoryRepository paperViewHistory) {
+                         PaperViewHistoryRepository paperViewHistory, PaperReportRepository paperReports) {
         this.auth = auth;
         this.json = json;
         this.backupLogs = backupLogs;
@@ -78,6 +78,7 @@ public class BackupService {
         tables.put("generated_papers", generatedPapers);
         tables.put("paper_bookmarks", paperBookmarks);
         tables.put("paper_view_history", paperViewHistory);
+        tables.put("paper_reports", paperReports);
     }
 
     private Student requireAdmin(Long accountId) {
