@@ -66,6 +66,7 @@ public class QuestionBankService {
         if (!ALLOWED_TYPES.contains(type)) {
             throw new ApiExceptions.BadRequest("Only PDF, PNG, JPG or WebP files are allowed.");
         }
+        FileNames.requireExtensionMatchesType(file.getOriginalFilename(), type);
         String level = normLevel(academicLevel);
         if (subject == null || subject.isBlank()) throw new ApiExceptions.BadRequest("Please enter the subject.");
         String exam = examType == null ? "OTHER" : examType.trim().toUpperCase();

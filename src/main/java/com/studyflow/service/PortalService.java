@@ -288,6 +288,7 @@ public class PortalService {
         if (!ALLOWED_TYPES.contains(type)) {
             throw new ApiExceptions.BadRequest("Only image (PNG/JPG/WebP) or PDF files are allowed.");
         }
+        FileNames.requireExtensionMatchesType(file.getOriginalFilename(), type);
         String docName = (name != null && !name.isBlank()) ? name.trim()
                 : FileNames.sanitize(file.getOriginalFilename(), "Document");
         if (docName.length() > 150) docName = docName.substring(0, 150);
@@ -906,6 +907,7 @@ public class PortalService {
             if (!ALLOWED_TYPES.contains(type)) {
                 throw new ApiExceptions.BadRequest("Only image (PNG/JPG/WebP) or PDF files are allowed.");
             }
+            FileNames.requireExtensionMatchesType(file.getOriginalFilename(), type);
             try {
                 sub.setFileData(file.getBytes());
             } catch (IOException e) {

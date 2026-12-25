@@ -22,9 +22,12 @@ import java.util.List;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final com.studyflow.repository.StudentRepository students;
 
-    public JwtAuthFilter(JwtService jwtService) {
+    public JwtAuthFilter(JwtService jwtService,
+                         com.studyflow.repository.StudentRepository students) {
         this.jwtService = jwtService;
+        this.students = students;
     }
 
     @Override
@@ -33,7 +36,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                                     FilterChain chain) throws ServletException, IOException {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
-            jwtService.verify(header.substring(7)).ifPresent(studentId -> {
+            // A valid signature is not enough: the account must still exist,
+            // so tokens of deleted/nonexistent users are rejected (401).
+            jwtService.verify(header.substring(7))
+                    .filter(students::existsById)
+                    .ifPresent(studentId -> {
                 var auth = new UsernamePasswordAuthenticationToken(
                         studentId, null, List.of(new SimpleGrantedAuthority("ROLE_STUDENT")));
                 SecurityContextHolder.getContext().setAuthentication(auth);
