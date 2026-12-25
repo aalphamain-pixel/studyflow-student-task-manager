@@ -167,7 +167,19 @@ async function loadVisibleTasks() {
 
 /* ================= Rendering ================= */
 
-const VIEW_TITLES = { dashboard: 'Dashboard', tasks: 'All tasks', calendar: 'Calendar', progress: 'Progress', ai: 'AI Assistant', student: ' Student', teacher: '‍ Teacher', admin: ' Admin', questionbank: ' Question Bank' };
+const VIEW_TITLES = { dashboard: 'Dashboard', tasks: 'All tasks', calendar: 'Calendar', progress: 'Progress', ai: 'AI Assistant', student: 'Student', teacher: 'Teacher', admin: 'Admin', questionbank: 'Question Bank' };
+
+// Each role sees only its own pages (plus shared Home / AI / Question Bank).
+const ROLE_VIEWS = {
+  STUDENT: ['dashboard', 'tasks', 'calendar', 'progress', 'ai', 'questionbank', 'student'],
+  TEACHER: ['dashboard', 'teacher', 'ai', 'questionbank'],
+  ADMIN: ['dashboard', 'admin', 'ai', 'questionbank']
+};
+// First page after login/register: the role's own portal.
+function landingView() {
+  const role = (state.student && state.student.role) || 'STUDENT';
+  return role === 'TEACHER' ? 'teacher' : role === 'ADMIN' ? 'admin' : 'student';
+}
 
 function priorityPill(task) {
   const label = task.priority[0] + task.priority.slice(1).toLowerCase();
@@ -202,13 +214,33 @@ function renderChrome(today) {
     $('userAvatar').textContent = state.student.name.trim().charAt(0).toUpperCase() || 'S';
   }
   const role = (state.student && state.student.role) || 'STUDENT';
+  // Role-relevant navigation only: students see student tools, teachers see
+  // teacher tools, admin sees admin tools. Shared: Home, AI, Question Bank.
   $('navStudent').hidden = role !== 'STUDENT';
   $('navTeacher').hidden = role !== 'TEACHER';
   $('navAdmin').hidden = role !== 'ADMIN';
-  $('bottomNav').hidden = !state.student;
   $('bottomStudent').hidden = role !== 'STUDENT';
   $('bottomTeacher').hidden = role !== 'TEACHER';
   $('bottomAdmin').hidden = role !== 'ADMIN';
+  const allowedViews = ROLE_VIEWS[role] || ROLE_VIEWS.STUDENT;
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.hidden = !allowedViews.includes(btn.dataset.view);
+  });
+  document.querySelectorAll('[data-bottom-view]').forEach((btn) => {
+    btn.hidden = !allowedViews.includes(btn.dataset.bottomView);
+  });
+  document.querySelectorAll('[data-more-view]').forEach((btn) => {
+    btn.hidden = !allowedViews.includes(btn.dataset.moreView);
+  });
+  const studentTools = role === 'STUDENT';
+  $('moreSubjectsBtn').hidden = !studentTools;
+  $('moreExportBtn').hidden = !studentTools;
+  $('addTaskBtnSide').hidden = !studentTools;
+  $('addTaskBtn').hidden = !studentTools;
+  $('fabAddTask').hidden = !studentTools;
+  document.querySelector('.sidebar-section').hidden = !studentTools;
+  document.querySelector('.backup-row').hidden = !studentTools;
+  $('bottomNav').hidden = !state.student;
   document.querySelectorAll('[data-bottom-view]').forEach((btn) => {
     const on = btn.dataset.bottomView === state.view; btn.classList.toggle('active', on); if (on) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');
   });
@@ -440,6 +472,10 @@ function toast(message) {
 }
 
 function switchView(view) {
+  const role = (state.student && state.student.role) || 'STUDENT';
+  if (state.student && !(ROLE_VIEWS[role] || ROLE_VIEWS.STUDENT).includes(view)) {
+    view = landingView();
+  }
   state.view = view;
   render();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -603,6 +639,7 @@ async function handleAuthSubmit(event) {
     saveSession(data);
     showApp();
     await refreshAll();
+    switchView(landingView());
     toast(state.authMode === 'register'
       ? `Welcome to StudyFlow, ${data.student.name}!`
       : `Welcome back, ${data.student.name}!`);
@@ -869,6 +906,16 @@ function bindEvents() {
   $('collectorNextBtn').addEventListener('click', () => { collectorPage += 1; loadCollector().catch((e) => toast(e.message)); });
   $('tabLogin').addEventListener('click', () => setAuthMode('login'));
   $('tabRegister').addEventListener('click', () => setAuthMode('register'));
+  document.querySelectorAll('[data-auth-role]').forEach((card) => {
+    card.addEventListener('click', () => {
+      $('authRole').value = card.dataset.authRole;
+      document.querySelectorAll('[data-auth-role]').forEach((c) => {
+        const selected = c === card;
+        c.classList.toggle('selected', selected);
+        c.setAttribute('aria-pressed', String(selected));
+      });
+    });
+  });
   $('authForm').addEventListener('submit', handleAuthSubmit);
   $('forgotPasswordBtn').addEventListener('click', async () => {
     const email = $('authEmail').value.trim();
@@ -2969,6 +3016,7 @@ async function start() {
     localStorage.setItem(STUDENT_KEY, JSON.stringify(state.student));
     showApp();
     await refreshAll();
+    switchView(landingView());
   } catch {
     clearSession();
     showAuth();

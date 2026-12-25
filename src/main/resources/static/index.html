@@ -38,12 +38,22 @@
         <label id="authNameRow" hidden>Your name
           <input id="authName" type="text" maxlength="100" autocomplete="name" placeholder="e.g. Alphamain" />
         </label>
-        <label id="authRoleRow" hidden>I am a
-          <select id="authRole">
-            <option value="STUDENT" selected>Student</option>
-            <option value="TEACHER">Teacher</option>
-          </select>
-        </label>
+        <div id="authRoleRow" hidden>
+          <span class="role-choice-label" id="roleChoiceLabel">I am a</span>
+          <div class="role-cards" role="group" aria-labelledby="roleChoiceLabel">
+            <button type="button" class="role-card selected" data-auth-role="STUDENT" aria-pressed="true">
+              <svg class="icon role-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.5"/><path d="M22 10v6"/></svg>
+              <strong>Student</strong>
+              <small>Tasks, marks, attendance, papers</small>
+            </button>
+            <button type="button" class="role-card" data-auth-role="TEACHER" aria-pressed="false">
+              <svg class="icon role-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="12" x="3" y="3" rx="2"/><path d="M12 15v3"/><path d="M8 21h8"/><path d="m7 9 3 3 5-5"/></svg>
+              <strong>Teacher</strong>
+              <small>Classes, attendance, assignments</small>
+            </button>
+          </div>
+          <input id="authRole" type="hidden" value="STUDENT" />
+        </div>
         <label>Email
           <input id="authEmail" type="email" maxlength="190" autocomplete="email" placeholder="you@college.edu" required />
         </label>

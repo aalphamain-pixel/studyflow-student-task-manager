@@ -356,6 +356,26 @@ body.dark .pill.low { background: #12351f; color: #bbf7d0; }
   font-weight: 750; color: var(--muted); cursor: pointer; transition: all .15s ease;
 }
 .auth-tab.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.role-choice-label { display: block; font-weight: 700; margin-bottom: .5rem; }
+.role-cards { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.role-card {
+  display: grid; justify-items: center; gap: .3rem; text-align: center;
+  padding: 1.1rem .7rem; min-height: 118px; cursor: pointer;
+  background: var(--surface-2); color: var(--text);
+  border: 2px solid var(--border); border-radius: 16px;
+  font: inherit; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.role-card strong { font-size: 1.15rem; }
+.role-card small { color: var(--muted); line-height: 1.35; }
+.role-card-icon { width: 34px; height: 34px; }
+.role-card:hover { border-color: var(--primary, #5b5bd6); }
+.role-card:focus-visible { outline: 3px solid var(--primary, #5b5bd6); outline-offset: 2px; }
+.role-card.selected {
+  border-color: var(--primary, #5b5bd6);
+  background: var(--primary-soft);
+  box-shadow: var(--shadow);
+}
+.role-card.selected strong { color: var(--primary, #5b5bd6); }
 #authForm { display: grid; gap: 1rem; }
 .auth-hint { margin-top: 1rem; }
 
