@@ -381,3 +381,26 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
   CONSTRAINT uq_reset_token_hash UNIQUE (token_hash),
   INDEX idx_reset_student (student_id)
 );
+
+-- Automatic Paper Collector (additive): staging before admin approval.
+-- Existing question_papers rows are never modified by the collector.
+CREATE TABLE IF NOT EXISTS staged_papers (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  board VARCHAR(60) NOT NULL, title VARCHAR(200) NOT NULL,
+  academic_level VARCHAR(20) NOT NULL DEFAULT 'SCHOOL',
+  institution VARCHAR(150), department VARCHAR(100),
+  class_level INT, semester INT, subject VARCHAR(100), subject_code VARCHAR(40),
+  exam_type VARCHAR(40) DEFAULT 'ANNUAL', exam_year INT, regulation VARCHAR(60),
+  document_category VARCHAR(40) NOT NULL DEFAULT 'OFFICIAL_PREVIOUS_YEAR',
+  source_url VARCHAR(800), source_domain VARCHAR(200),
+  original_file_name VARCHAR(300), file_hash VARCHAR(64), size_bytes BIGINT DEFAULT 0,
+  data LONGBLOB, status VARCHAR(30) NOT NULL DEFAULT 'DISCOVERED',
+  confidence INT, verification_notes VARCHAR(1000), extraction_status VARCHAR(40),
+  extracted_preview LONGTEXT, duplicate_of VARCHAR(300), error_message VARCHAR(500),
+  retry_count INT NOT NULL DEFAULT 0, decided_by_id BIGINT, decided_at TIMESTAMP NULL,
+  imported_paper_id BIGINT,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_staged_status (status), INDEX idx_staged_board (board),
+  INDEX idx_staged_hash (file_hash)
+);

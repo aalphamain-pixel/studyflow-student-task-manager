@@ -852,6 +852,21 @@ function scheduleFilterRefresh() {
 }
 
 function bindEvents() {
+  $('collectorDiscoverBtn').addEventListener('click', async () => {
+    try {
+      toast('Discovering official papers…');
+      const probes = await api('/api/admin/collector/discover', { method: 'POST', body: JSON.stringify({}) });
+      $('collectorProbeBox').innerHTML = probes.map((s) =>
+        `<div class="mini-item wrap"><div class="grow"><strong>${escapeHtml(s.board)}</strong>
+         <small>${escapeHtml(s.officialUrl)}</small><div class="muted">${escapeHtml(s.detail)}</div></div>
+         <span class="pill">${s.accessible ? 'Accessible' : 'Unavailable'} · +${s.discovered}</span></div>`).join('');
+      collectorPage = 0;
+      await loadCollector();
+    } catch (e) { toast(e.message); }
+  });
+  $('collectorRefreshBtn').addEventListener('click', () => { collectorPage = 0; loadCollector().catch((e) => toast(e.message)); });
+  $('collectorPrevBtn').addEventListener('click', () => { collectorPage = Math.max(0, collectorPage - 1); loadCollector().catch((e) => toast(e.message)); });
+  $('collectorNextBtn').addEventListener('click', () => { collectorPage += 1; loadCollector().catch((e) => toast(e.message)); });
   $('tabLogin').addEventListener('click', () => setAuthMode('login'));
   $('tabRegister').addEventListener('click', () => setAuthMode('register'));
   $('authForm').addEventListener('submit', handleAuthSubmit);
@@ -1718,6 +1733,45 @@ async function loadAdmin() {
           ${teacher.verified ? 'Unverify' : 'Approve'}</button>
       </div>`).join('')
     : '<p class="muted">No teacher accounts yet.</p>';
+  await loadCollector().catch(() => {});
+}
+
+
+/* ---------- Automatic Paper Collector (admin) ---------- */
+let collectorPage = 0;
+async function loadCollector() {
+  const dash = await api('/api/admin/collector/dashboard');
+  const counts = Object.entries(dash.byStatus || {}).map(([k, v]) => `${k}: ${v}`).join(' · ');
+  const boards = Object.entries(dash.byBoard || {}).map(([k, v]) => `${k}: ${v}`).join(' · ');
+  $('collectorDashboard').innerHTML = `<div class="mini-item wrap"><div class="grow">
+    <strong>Total staged: ${dash.total}</strong><small>${escapeHtml(counts)}</small>
+    <div class="muted">${escapeHtml(boards)}</div></div></div>`;
+  const params = new URLSearchParams({ page: collectorPage, size: 10 });
+  if ($('collectorBoardFilter').value) params.set('board', $('collectorBoardFilter').value);
+  if ($('collectorStatusFilter').value) params.set('status', $('collectorStatusFilter').value);
+  if ($('collectorSearch').value.trim()) params.set('q', $('collectorSearch').value.trim());
+  const data = await api(`/api/admin/collector/staged?${params}`);
+  $('collectorPageInfo').textContent = `Page ${data.page + 1} of ${Math.max(data.totalPages, 1)} · ${data.total} papers`;
+  $('collectorList').innerHTML = data.papers.length ? data.papers.map((s) => `
+    <div class="mini-item wrap"><div class="grow">
+      <strong>${escapeHtml(s.title)}</strong>
+      <small>${escapeHtml(s.board)} · Class ${s.classLevel || '—'} · ${escapeHtml(s.subject || '')} ${escapeHtml(s.subjectCode || '')} · ${s.year || ''} · ${escapeHtml(s.documentCategory)}</small>
+      <div class="muted">${escapeHtml(s.verificationNotes || s.errorMessage || '')}</div>
+      <div class="muted">Source: ${s.sourceUrl ? `<a href="${escapeHtml(s.sourceUrl)}" target="_blank" rel="noopener">${escapeHtml(s.sourceDomain || s.sourceUrl)}</a>` : '—'}
+      · Size: ${s.sizeBytes ? Math.round(s.sizeBytes / 1024) + ' KB' : 'not downloaded'}
+      · SHA-256: ${escapeHtml((s.fileHash || '—').slice(0, 16))}…
+      · Confidence: ${s.confidence == null ? '—' : s.confidence + '%'}
+      · OCR/extraction: ${escapeHtml(s.extractionStatus || '—')}
+      ${s.duplicateOf ? '· Duplicate of: ' + escapeHtml(s.duplicateOf) : ''}</div>
+      ${s.extractedPreview ? `<div class="muted">${escapeHtml(s.extractedPreview.slice(0, 240))}…</div>` : ''}
+    </div>
+    <span class="pill">${escapeHtml(s.status)}</span>
+    <button class="small-btn" type="button" data-collector="download:${s.id}">Download & verify</button>
+    <button class="small-btn" type="button" data-collector="approve:${s.id}">Approve & import</button>
+    <button class="small-btn" type="button" data-collector="review:${s.id}">Manual review</button>
+    <button class="small-btn" type="button" data-collector="reject:${s.id}">Reject</button>
+    </div>`).join('')
+    : '<p class="muted">No staged papers yet. Tap Discover official papers.</p>';
 }
 
 function currentMonthValue() {
@@ -1985,6 +2039,17 @@ function bindPortalEvents() {
         });
         toast(value === 'true' ? 'Marks published Student notified' : 'Marks hidden from student');
         await loadTeacherPortal();
+      } catch (e) { toast(e.message); }
+      return;
+    }
+
+    const collectorBtn = event.target.closest('[data-collector]');
+    if (collectorBtn) {
+      const [action, id] = collectorBtn.dataset.collector.split(':');
+      try {
+        const r = await api(`/api/admin/collector/staged/${id}/${action}`, { method: 'POST' });
+        toast(`Collector: ${r.title} -> ${r.status}`);
+        await loadCollector();
       } catch (e) { toast(e.message); }
       return;
     }

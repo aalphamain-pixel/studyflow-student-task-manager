@@ -894,6 +894,32 @@
           <p class="muted">Approve teacher accounts. Unverified teachers see a "pending verification" badge.</p>
           <div id="adminTeachersBox" class="mini-list"></div>
         </article>
+        <article class="card">
+          <div class="card-head"><h2>Automatic Paper Collector</h2></div>
+          <p class="muted">Discover genuine previous-year papers from official sources (CBSE, TN State Board, Anna University, ICSE/ISC), download into staging, verify, then approve import. Nothing enters the Question Bank without your approval. Specimen/AI papers are never labelled as official previous-year papers.</p>
+          <div id="collectorDashboard" class="mini-list"></div>
+          <div class="row wrap">
+            <button class="primary-btn" type="button" id="collectorDiscoverBtn">Discover official papers</button>
+            <select id="collectorBoardFilter" aria-label="Board filter">
+              <option value="">All boards</option><option>CBSE</option><option>TN State Board</option>
+              <option>Anna University</option><option>ICSE/ISC</option>
+            </select>
+            <select id="collectorStatusFilter" aria-label="Status filter">
+              <option value="">All statuses</option><option>DISCOVERED</option><option>VERIFIED</option>
+              <option>NEEDS_REVIEW</option><option>DUPLICATE</option><option>FAILED</option>
+              <option>APPROVED_IMPORTED</option><option>REJECTED</option>
+            </select>
+            <input id="collectorSearch" type="search" placeholder="Search subject/title" aria-label="Search staged papers">
+            <button class="small-btn" type="button" id="collectorRefreshBtn">Refresh</button>
+          </div>
+          <div id="collectorProbeBox" class="mini-list"></div>
+          <div id="collectorList" class="mini-list"></div>
+          <div class="row">
+            <button class="small-btn" type="button" id="collectorPrevBtn">Previous</button>
+            <span id="collectorPageInfo" class="muted"></span>
+            <button class="small-btn" type="button" id="collectorNextBtn">Next</button>
+          </div>
+        </article>
       </section>
     </main>
   </div>

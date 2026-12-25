@@ -515,4 +515,35 @@ public final class Dtos {
             List<GeneratedQuestion> questions,
             Boolean includeAnswers) {
     }
+
+    /* ---------------- Automatic Paper Collector (admin) ---------------- */
+
+    public record StagedPaperDto(Long id, String board, String title, String academicLevel,
+                                 String institution, String department, Integer classLevel,
+                                 Integer semester, String subject, String subjectCode,
+                                 String examType, Integer year, String regulation,
+                                 String documentCategory, String sourceUrl, String sourceDomain,
+                                 String originalFileName, String fileHash, long sizeBytes,
+                                 String status, Integer confidence, String verificationNotes,
+                                 String extractionStatus, String extractedPreview,
+                                 String duplicateOf, String errorMessage, int retryCount,
+                                 Long decidedById, Instant decidedAt, Long importedPaperId,
+                                 Instant createdAt) {
+        public static StagedPaperDto from(com.studyflow.model.StagedPaper s) {
+            return new StagedPaperDto(s.getId(), s.getBoard(), s.getTitle(), s.getAcademicLevel(),
+                    s.getInstitution(), s.getDepartment(), s.getClassLevel(), s.getSemester(),
+                    s.getSubject(), s.getSubjectCode(), s.getExamType(), s.getYear(), s.getRegulation(),
+                    s.getDocumentCategory(), s.getSourceUrl(), s.getSourceDomain(),
+                    s.getOriginalFileName(), s.getFileHash(), s.getSizeBytes(), s.getStatus().name(),
+                    s.getConfidence(), s.getVerificationNotes(), s.getExtractionStatus(),
+                    s.getExtractedPreview(), s.getDuplicateOf(), s.getErrorMessage(), s.getRetryCount(),
+                    s.getDecidedById(), s.getDecidedAt(), s.getImportedPaperId(), s.getCreatedAt());
+        }
+    }
+
+    public record CollectorDiscoverRequest(@Size(max = 40) String board) {
+    }
+
+    public record CollectorBatchRequest(java.util.List<Long> ids) {
+    }
 }
