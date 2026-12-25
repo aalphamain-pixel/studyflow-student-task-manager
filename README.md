@@ -280,6 +280,23 @@ another student's data.
 - Testing with Spring Boot Test and end-to-end API checks
 - Packaging with Maven and Docker, deploying with health checks
 
+## Data permanence & backups
+
+All data (profiles, classes, attendance, marks, assignments, submissions,
+announcements, notifications, tasks) is stored permanently in the TiDB/MySQL
+database — never in browser localStorage (that holds only the login token and
+theme) and never on the server disk. Uploaded marksheets/documents are stored
+as database BLOBs (max 2 MB, PNG/JPG/WebP/PDF, owner-only access), so they
+survive restarts and redeployments. Unique constraints prevent duplicate
+records; migrations are additive only.
+
+Backups: TiDB automatic daily backups (short retention on free Starter —
+check the TiDB console), an ADMIN-only full JSON export
+(`GET /api/admin/backup`, password hashes redacted, `?includeFiles=true`
+includes file bytes), a daily record-count snapshot in `backup_logs`, and a
+documented mysqldump/restore process. Full details and honest limitations:
+[docs/BACKUP_AND_RESTORE.md](docs/BACKUP_AND_RESTORE.md).
+
 ## Deployment
 
 See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for Docker and free-hosting

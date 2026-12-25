@@ -69,6 +69,17 @@ public final class ApiExceptions {
             return body(HttpStatus.BAD_REQUEST, "File is too large. Please upload a file under 2 MB.");
         }
 
+        @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+        ResponseEntity<Map<String, String>> duplicate(
+                org.springframework.dao.DataIntegrityViolationException e) {
+            // Unique-constraint clash (duplicate record): friendly message,
+            // details stay in the server log.
+            org.slf4j.LoggerFactory.getLogger(Handler.class)
+                    .warn("Duplicate/integrity conflict: {}", e.getMostSpecificCause().getMessage());
+            return body(HttpStatus.CONFLICT,
+                    "That record already exists or conflicts with existing data. Nothing was changed.");
+        }
+
         @ExceptionHandler(Exception.class)
         ResponseEntity<Map<String, String>> unexpected(Exception e) {
             // Details go to the server log, never to the browser.

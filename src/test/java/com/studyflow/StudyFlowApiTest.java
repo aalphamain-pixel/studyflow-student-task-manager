@@ -832,6 +832,98 @@ class StudyFlowApiTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void persistenceDuplicatesAndAdminBackupExport() throws Exception {
+        String studentEmail = uniqueEmail();
+        String studentAuth = "Bearer " + register(studentEmail).get("token").asText();
+        String teacherAuth = "Bearer " + registerWithRole(uniqueEmail(), "TEACHER")
+                .get("token").asText();
+
+        // Student creates academic data (marks) stored in the database
+        mvc.perform(post("/api/student/marks").header("Authorization", studentAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"subjectName":"DBMS","semester":5,"internalMarks":45,
+                                 "marksObtained":92,"totalMarks":100,"credits":4}
+                                """))
+                .andExpect(status().isCreated());
+
+        // Fresh login (new token, like another device) sees the same data
+        MvcResult login = mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"password123\"}"
+                                .formatted(studentEmail)))
+                .andExpect(status().isOk()).andReturn();
+        String freshAuth = "Bearer " + json.readTree(login.getResponse().getContentAsString())
+                .get("token").asText();
+        mvc.perform(get("/api/student/marks").header("Authorization", freshAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.marks.length()").value(1))
+                .andExpect(jsonPath("$.cgpa").value(10.0));
+
+        // Duplicate prevention: attendance re-save updates, never duplicates
+        MvcResult rosterResult = mvc.perform(post("/api/teacher/roster")
+                        .header("Authorization", teacherAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Persist Student\",\"email\":\"%s\"}"
+                                .formatted(studentEmail)))
+                .andExpect(status().isCreated()).andReturn();
+        long rosterId = json.readTree(rosterResult.getResponse().getContentAsString())
+                .get("id").asLong();
+        for (boolean present : new boolean[]{true, false, true}) {
+            mvc.perform(post("/api/teacher/attendance").header("Authorization", teacherAuth)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"date":"2026-12-22","entries":[
+                                      {"rosterStudentId":%d,"present":%s}]}
+                                    """.formatted(rosterId, present)))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(get("/api/teacher/attendance/summary").header("Authorization", teacherAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.rosterStudentId == " + rosterId + ")].totalDays")
+                        .value(1))
+                .andExpect(jsonPath("$[?(@.rosterStudentId == " + rosterId + ")].percent")
+                        .value(100.0));
+
+        // Backup export is admin-only
+        mvc.perform(get("/api/admin/backup").header("Authorization", studentAuth))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/backup").header("Authorization", teacherAuth))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/backup")).andExpect(status().isUnauthorized());
+
+        // Admin may already exist from an earlier test: log in instead of registering
+        MvcResult adminLogin = mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"admin@studyflow.test\",\"password\":\"password123\"}"))
+                .andExpect(status().isOk()).andReturn();
+        String adminAuth = "Bearer " + json.readTree(adminLogin.getResponse().getContentAsString())
+                .get("token").asText();
+        MvcResult backup = mvc.perform(get("/api/admin/backup")
+                        .header("Authorization", adminAuth))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.containsString("studyflow-backup.json")))
+                .andExpect(jsonPath("$.app").value("StudyFlow"))
+                .andExpect(jsonPath("$.counts.students").isNumber())
+                .andExpect(jsonPath("$.data.mark_records").isArray())
+                .andReturn();
+        String body = backup.getResponse().getContentAsString();
+        // Password hashes redacted; no BCrypt hash anywhere in the export
+        assertThat(body).contains("REDACTED").doesNotContain("$2a$");
+        // Our student's mark is inside the export
+        assertThat(body).contains(studentEmail).contains("DBMS");
+
+        // Export recorded in backup history
+        mvc.perform(get("/api/admin/backups").header("Authorization", adminAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].type").value("MANUAL_EXPORT"))
+                .andExpect(jsonPath("$[0].totalRecords").isNumber());
+        mvc.perform(get("/api/admin/backups").header("Authorization", studentAuth))
+                .andExpect(status().isForbidden());
+    }
+
     private long createTask(String auth, String title, String dueDate,
                             String priority, String status, long subjectId) throws Exception {
         MvcResult result = mvc.perform(post("/api/tasks").header("Authorization", auth)

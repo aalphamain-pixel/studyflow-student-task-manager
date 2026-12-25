@@ -261,5 +261,17 @@ CREATE TABLE IF NOT EXISTS grading_configs (
     CONSTRAINT fk_grading_user FOREIGN KEY (user_id) REFERENCES students (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
+CREATE TABLE IF NOT EXISTS backup_logs (
+    id            BIGINT       NOT NULL AUTO_INCREMENT,
+    type          VARCHAR(40)  NOT NULL,
+    admin_email   VARCHAR(190) NULL,
+    include_files BIT(1)       NOT NULL DEFAULT 0,
+    total_records BIGINT       NOT NULL DEFAULT 0,
+    counts_json   VARCHAR(4000) NULL,
+    created_at    TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    KEY idx_backup_time (created_at)
+) ENGINE = InnoDB;
+
 -- No seed users on purpose: register your own account in the app.
 -- Default subjects are created automatically for each new student.
