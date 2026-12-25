@@ -692,13 +692,13 @@ public class QuestionBankService {
             return paperText(userId, paperId);
         }
         var ocr = ai.ocrDocument(p.getData(), p.getContentType());
-        if (ocr.isEmpty()) {
-            p.setExtractionMessage("AI OCR could not read this paper (the AI service did not return text). "
+        if (!ocr.hasText()) {
+            p.setExtractionMessage("AI OCR could not read this paper (" + ocr.diagnostic() + "). "
                     + "The paper is still saved and downloadable. Please try again later.");
             papers.save(p);
             return paperText(userId, paperId);
         }
-        String text = ocr.get();
+        String text = ocr.text();
         p.setExtractedText(text);
         boolean partial = text.length() < 200 || text.contains("[unreadable]");
         p.setExtractionStatus(partial ? "PARTIAL" : "SUCCESS_OCR");

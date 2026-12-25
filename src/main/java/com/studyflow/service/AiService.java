@@ -159,28 +159,34 @@ public class AiService {
         return !apiKey.isBlank() && aiUrl.contains("generativelanguage.googleapis.com");
     }
 
+    /** OCR outcome: extracted text (nullable) plus a safe diagnostic reason. */
+    public record OcrResult(String text, String diagnostic) {
+        public boolean hasText() { return text != null && !text.isBlank(); }
+    }
+
     /**
      * OCR a scanned PDF/image with Gemini vision (inlineData). Manual,
-     * user-triggered only (quota). Returns empty when Gemini is not
-     * configured or the call fails — caller reports that honestly.
+     * user-triggered only (quota). Always logs HTTP status; empty responses
+     * log finishReason/promptFeedback so live failures are diagnosable.
      */
-    public Optional<String> ocrDocument(byte[] data, String mimeType) {
-        if (!isConfigured() || data == null || data.length == 0) {
-            return Optional.empty();
-        }
+    public OcrResult ocrDocument(byte[] data, String mimeType) {
+        if (!isConfigured()) return new OcrResult(null, "Gemini AI is not configured on the server");
+        if (data == null || data.length == 0) return new OcrResult(null, "the stored file is empty");
         try {
             String url = "https://generativelanguage.googleapis.com/v1beta/models/"
                     + model + ":generateContent";
             ObjectNode body = json.createObjectNode();
             ArrayNode parts = body.putArray("contents").addObject().putArray("parts");
             parts.addObject().put("text",
-                    "This is a scanned exam question paper. Extract ALL text exactly as printed, "
-                    + "keeping question numbers (Q1, 1., 1) etc.) at the start of each question line. "
-                    + "Include instructions, marks and options. Do not add answers or explanations. "
-                    + "If a part is unreadable, write [unreadable].");
+                    "Extract only the exam instructions and questions from this scanned paper, "
+                    + "exactly as printed, keeping question numbers and marks. "
+                    + "No answers or explanations. Mark unreadable parts [unreadable].");
             ObjectNode inline = parts.addObject().putObject("inlineData");
             inline.put("mimeType", mimeType == null ? "application/pdf" : mimeType);
             inline.put("data", java.util.Base64.getEncoder().encodeToString(data));
+            ObjectNode gen = body.putObject("generationConfig");
+            gen.put("maxOutputTokens", 16384);
+            gen.put("temperature", 0);
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(120))
                     .header("Content-Type", "application/json")
@@ -188,25 +194,51 @@ public class AiService {
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
                     .build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            String respBody = response.body() == null ? "" : response.body();
+            log.info("Gemini OCR HTTP {} model={} bytes={} responseChars={}",
+                    response.statusCode(), model, data.length, respBody.length());
             if (response.statusCode() != 200) {
-                String err = response.body() == null ? "" : response.body();
-                log.warn("Gemini OCR returned HTTP {} model={} err={}", response.statusCode(), model,
-                        err.substring(0, Math.min(220, err.length())).replaceAll("\\s+", " "));
-                return Optional.empty();
+                String detail = "";
+                try {
+                    JsonNode err = json.readTree(respBody).path("error");
+                    detail = (err.path("status").asText("") + " " + err.path("message").asText("")).trim();
+                } catch (Exception ignored) { }
+                if (detail.isBlank()) detail = respBody.replaceAll("\\s+", " ");
+                detail = detail.substring(0, Math.min(220, detail.length()));
+                log.warn("Gemini OCR HTTP {} model={} err={}", response.statusCode(), model, detail);
+                String hint = response.statusCode() == 429 ? " (AI quota/rate limit reached)" : "";
+                return new OcrResult(null, "AI service returned HTTP " + response.statusCode() + hint
+                        + (detail.isBlank() ? "" : ": " + detail));
             }
-            JsonNode root = json.readTree(response.body());
+            JsonNode root = json.readTree(respBody);
             StringBuilder sb = new StringBuilder();
-            for (JsonNode part : root.path("candidates").path(0).path("content").path("parts")) {
-                if (part.path("text").isTextual()) sb.append(part.path("text").asText());
+            String finish = "";
+            int candidates = 0;
+            for (JsonNode cand : root.path("candidates")) {
+                candidates++;
+                if (finish.isBlank()) finish = cand.path("finishReason").asText("");
+                for (JsonNode part : cand.path("content").path("parts")) {
+                    if (part.path("text").isTextual()) sb.append(part.path("text").asText());
+                }
             }
             String text = sb.toString().trim();
-            return text.isEmpty() ? Optional.empty() : Optional.of(text);
+            if (!text.isEmpty()) return new OcrResult(text, "HTTP 200, finishReason=" + finish);
+            String block = root.path("promptFeedback").path("blockReason").asText("");
+            String diag = "empty AI response (HTTP 200, candidates=" + candidates
+                    + ", finishReason=" + (finish.isBlank() ? "none" : finish)
+                    + (block.isBlank() ? "" : ", blockReason=" + block) + ")";
+            log.warn("Gemini OCR {}", diag);
+            return new OcrResult(null, diag);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return Optional.empty();
+            log.warn("Gemini OCR interrupted");
+            return new OcrResult(null, "OCR request was interrupted");
         } catch (Exception e) {
-            log.warn("Gemini OCR failed ({})", e.getClass().getSimpleName());
-            return Optional.empty();
+            String msg = e.getMessage() == null ? "" : e.getMessage().replaceAll("\\s+", " ");
+            msg = msg.substring(0, Math.min(160, msg.length()));
+            log.warn("Gemini OCR failed ({}) {}", e.getClass().getSimpleName(), msg);
+            return new OcrResult(null, "OCR request failed (" + e.getClass().getSimpleName()
+                    + (msg.isBlank() ? "" : ": " + msg) + ")");
         }
     }
 
