@@ -10,4 +10,6 @@ public interface RosterStudentRepository extends JpaRepository<RosterStudent, Lo
     List<RosterStudent> findByTeacherIdOrderByNameAsc(Long teacherId);
     Optional<RosterStudent> findByIdAndTeacherId(Long id, Long teacherId);
     List<RosterStudent> findByEmailIgnoreCase(String email);
+    List<RosterStudent> findBySchoolClassIdOrderByNameAsc(Long classId);
+    java.util.Optional<RosterStudent> findFirstByTeacherIdAndEmailIgnoreCase(Long teacherId,String email);
 }

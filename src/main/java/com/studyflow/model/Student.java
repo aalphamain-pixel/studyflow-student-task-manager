@@ -7,7 +7,7 @@ import java.time.Instant;
 @Table(name = "students", indexes = @Index(name = "idx_students_email", columnList = "email", unique = true))
 public class Student {
 
-    public enum Role { STUDENT, TEACHER }
+    public enum Role { STUDENT, TEACHER, ADMIN }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -25,8 +25,12 @@ public class Student {
 
     /** STUDENT or TEACHER. Nullable so old accounts default to STUDENT. */
     @Enumerated(EnumType.STRING)
-    @Column(length = 10)
+    @Column(length = 20)
     private Role role = Role.STUDENT;
+
+    /** Teacher verification. Null = old account, treated as verified (grandfathered). */
+    @Column(name = "verified")
+    private Boolean verified;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
@@ -49,5 +53,8 @@ public class Student {
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public Role getRole() { return role == null ? Role.STUDENT : role; }
     public void setRole(Role role) { this.role = role == null ? Role.STUDENT : role; }
+    public Boolean getVerified() { return verified; }
+    public boolean isVerified() { return verified == null || verified; }
+    public void setVerified(Boolean verified) { this.verified = verified; }
     public Instant getCreatedAt() { return createdAt; }
 }

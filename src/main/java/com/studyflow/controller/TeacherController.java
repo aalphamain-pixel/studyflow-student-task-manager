@@ -5,7 +5,11 @@ import com.studyflow.security.JwtAuthFilter;
 import com.studyflow.service.PortalService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
+import com.studyflow.model.AssignmentSubmission;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -124,5 +128,80 @@ public class TeacherController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMark(@PathVariable Long id) {
         portal.deleteTeacherMark(JwtAuthFilter.currentStudentId(), id);
+    }
+
+    /* Classes + announcements */
+    @GetMapping("/classes")
+    public List<Dtos.ClassDto> classes() {
+        return portal.teacherClasses(JwtAuthFilter.currentStudentId());
+    }
+
+    @PostMapping("/classes")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Dtos.ClassDto createClass(@Valid @RequestBody Dtos.ClassRequest request) {
+        return portal.createClass(JwtAuthFilter.currentStudentId(), request);
+    }
+
+    @DeleteMapping("/classes/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteClass(@PathVariable Long id) {
+        portal.deleteClass(JwtAuthFilter.currentStudentId(), id);
+    }
+
+    @GetMapping("/classes/{id}/members")
+    public List<Dtos.ClassMemberDto> classMembers(@PathVariable Long id) {
+        return portal.classMembers(JwtAuthFilter.currentStudentId(), id);
+    }
+
+    @PostMapping("/classes/{id}/announcements")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Dtos.AnnouncementDto postAnnouncement(@PathVariable Long id,
+                                                 @Valid @RequestBody Dtos.AnnouncementRequest request) {
+        return portal.postAnnouncement(JwtAuthFilter.currentStudentId(), id, request);
+    }
+
+    @GetMapping("/announcements")
+    public List<Dtos.AnnouncementDto> announcements() {
+        return portal.teacherAnnouncements(JwtAuthFilter.currentStudentId());
+    }
+
+    /* Submission file + evaluation is via PUT submissions (feedback field) */
+    @GetMapping("/assignments/{id}/submissions/{rosterStudentId}/file")
+    public ResponseEntity<byte[]> submissionFile(@PathVariable Long id,
+                                                 @PathVariable Long rosterStudentId) {
+        AssignmentSubmission sub = portal.submissionFile(
+                JwtAuthFilter.currentStudentId(), id, rosterStudentId);
+        String safeName = (sub.getFileName() == null ? "submission" : sub.getFileName())
+                .replaceAll("[\"\r\n]", "_");
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(
+                        sub.getFileContentType() == null ? "application/octet-stream"
+                                : sub.getFileContentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + safeName + "\"")
+                .body(sub.getFileData());
+    }
+
+    /* Marks publishing */
+    @PutMapping("/marks/{id}/publish")
+    public Dtos.MarkDto publishMark(@PathVariable Long id,
+                                    @RequestBody Dtos.PublishRequest request) {
+        return portal.publishMark(JwtAuthFilter.currentStudentId(), id, request.published());
+    }
+
+    @PutMapping("/marks/publish-all")
+    public List<Dtos.MarkDto> publishAllMarks(@RequestBody Dtos.PublishRequest request) {
+        return portal.publishAllMarks(JwtAuthFilter.currentStudentId(), request.published());
+    }
+
+    /* Monthly attendance report + analytics */
+    @GetMapping("/attendance/monthly")
+    public List<Dtos.MonthlyAttendanceDto> monthlyAttendance(
+            @RequestParam(required = false) String month) {
+        return portal.teacherMonthlyAttendance(JwtAuthFilter.currentStudentId(), month);
+    }
+
+    @GetMapping("/analytics")
+    public Dtos.TeacherAnalyticsDto analytics() {
+        return portal.analytics(JwtAuthFilter.currentStudentId());
     }
 }

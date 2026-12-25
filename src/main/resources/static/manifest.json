@@ -1,0 +1,15 @@
+{
+  "name": "StudyFlow — Student Task Manager",
+  "short_name": "StudyFlow",
+  "description": "Tasks, marks, CGPA, attendance, assignments and AI study assistant for students and teachers.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6fb",
+  "theme_color": "#5b5bd6",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

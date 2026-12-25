@@ -82,7 +82,10 @@ const state = {
   portal: { marks: null, documents: [], myAttendance: null, myAssignments: [],
             overview: null, roster: [], attendanceSummary: [], assignments: [],
             teacherMarks: [], attendanceDate: null, attendanceEntries: {},
-            openAssignmentId: null }
+            openAssignmentId: null, myClasses: [], announcements: [],
+            teacherClasses: [], teacherAnnouncements: [], analytics: null,
+            gradingBands: [], notifications: { unreadCount: 0, items: [] },
+            adminTeachers: [] }
 };
 
 let loadingCount = 0;
@@ -130,6 +133,7 @@ async function refreshAll() {
   state.dashboard = dashboard;
   await loadVisibleTasks();
   render();
+  loadNotifications().catch(() => {});
 }
 
 async function loadVisibleTasks() {
@@ -144,7 +148,7 @@ async function loadVisibleTasks() {
 
 /* ================= Rendering ================= */
 
-const VIEW_TITLES = { dashboard: 'Dashboard', tasks: 'All tasks', calendar: 'Calendar', progress: 'Progress', ai: 'AI Assistant', student: '🎓 Student', teacher: '👩‍🏫 Teacher' };
+const VIEW_TITLES = { dashboard: 'Dashboard', tasks: 'All tasks', calendar: 'Calendar', progress: 'Progress', ai: 'AI Assistant', student: '🎓 Student', teacher: '👩‍🏫 Teacher', admin: '🛡️ Admin' };
 
 function priorityPill(task) {
   const label = task.priority[0] + task.priority.slice(1).toLowerCase();
@@ -181,6 +185,17 @@ function renderChrome(today) {
   const role = (state.student && state.student.role) || 'STUDENT';
   $('navStudent').hidden = role !== 'STUDENT';
   $('navTeacher').hidden = role !== 'TEACHER';
+  $('navAdmin').hidden = role !== 'ADMIN';
+  $('bottomNav').hidden = !state.student;
+  $('bottomStudent').hidden = role !== 'STUDENT';
+  $('bottomTeacher').hidden = role !== 'TEACHER';
+  $('bottomAdmin').hidden = role !== 'ADMIN';
+  document.querySelectorAll('[data-bottom-view]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.bottomView === state.view);
+  });
+  const unread = state.portal.notifications.unreadCount || 0;
+  $('bellCount').hidden = unread === 0;
+  $('bellCount').textContent = unread > 99 ? '99+' : String(unread);
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === state.view);
   });
@@ -410,6 +425,8 @@ function switchView(view) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (view === 'student') loadStudentPortal().catch((e) => toast(e.message));
   if (view === 'teacher') loadTeacherPortal().catch((e) => toast(e.message));
+  if (view === 'admin') loadAdmin().catch((e) => toast(e.message));
+  loadNotifications().catch(() => {});
 }
 
 /* ================= AI Assistant ================= */
@@ -508,8 +525,10 @@ function showAuth(errorMessage = '') {
 function showApp() {
   $('authScreen').hidden = true;
   $('appShell').hidden = false;
+  $('bottomNav').hidden = false;
 }
 function clearSession() {
+  $('bottomNav').hidden = true;
   state.token = null;
   state.student = null;
   localStorage.removeItem(TOKEN_KEY);
@@ -1025,16 +1044,23 @@ function emptyRow(cols, text) {
 /* ---------- Student tab ---------- */
 
 async function loadStudentPortal() {
-  const [marks, documents, attendance, assignments] = await Promise.all([
-    api('/api/student/marks'),
-    api('/api/student/documents'),
-    api('/api/student/attendance'),
-    api('/api/student/assignments')
-  ]);
+  const [marks, documents, attendance, assignments, myClasses, announcements, grading] =
+    await Promise.all([
+      api('/api/student/marks'),
+      api('/api/student/documents'),
+      api('/api/student/attendance'),
+      api('/api/student/assignments'),
+      api('/api/student/classes'),
+      api('/api/student/announcements'),
+      api('/api/student/grading-config')
+    ]);
   state.portal.marks = marks;
   state.portal.documents = documents;
   state.portal.myAttendance = attendance;
   state.portal.myAssignments = assignments;
+  state.portal.myClasses = myClasses;
+  state.portal.announcements = announcements;
+  state.portal.gradingBands = grading.bands;
   renderStudentPortal();
 }
 
@@ -1060,19 +1086,22 @@ function renderStudentPortal() {
     <th>Grade pts</th><th>Credits</th><th></th></tr></thead>
     <tbody>${marks.marks.length ? marks.marks.map((m) => `
       <tr>
-        <td><strong>${escapeHtml(m.subjectName)}</strong></td>
-        <td>${m.semester}</td>
-        <td>${m.internalMarks == null ? '—' : fmtNum(m.internalMarks)}</td>
-        <td>${fmtNum(m.marksObtained)} / ${fmtNum(m.totalMarks)}</td>
-        <td>${m.percentage}%</td>
-        <td>${m.gradePoints}</td>
-        <td>${fmtNum(m.credits)}</td>
-        <td><div class="row-actions">
+        <td data-label="Subject"><strong>${escapeHtml(m.subjectName)}</strong>
+          ${m.enteredByTeacher ? ' <span class="pill today">Teacher</span>' : ''}</td>
+        <td data-label="Sem">${m.semester}</td>
+        <td data-label="Internal">${m.internalMarks == null ? '—' : fmtNum(m.internalMarks)}</td>
+        <td data-label="Marks">${fmtNum(m.marksObtained)} / ${fmtNum(m.totalMarks)}</td>
+        <td data-label="%">${m.percentage}%</td>
+        <td data-label="Grade pts">${m.gradePoints}</td>
+        <td data-label="Credits">${fmtNum(m.credits)}</td>
+        <td>${m.enteredByTeacher ? '<span class="muted">Published by teacher</span>' : `<div class="row-actions">
           <button class="small-btn" type="button" data-edit-mark="${m.id}">Edit</button>
           <button class="small-btn danger" type="button" data-delete-mark="${m.id}">Delete</button>
-        </div></td>
+        </div>`}</td>
       </tr>`).join('') : emptyRow(8, 'No marks yet. Add your first subject marks above.')}
     </tbody>`;
+  renderGradingBands();
+  renderMyClasses();
 
   $('docList').innerHTML = documents.length ? documents.map((d) => `
     <div class="mini-item">
@@ -1101,15 +1130,31 @@ function renderStudentPortal() {
   }
 
   $('myAssignmentsBox').innerHTML = myAssignments.length ? myAssignments.map((a) => `
-    <div class="mini-item"><div class="grow">
+    <div class="mini-item wrap"><div class="grow">
       <strong>${escapeHtml(a.title)}</strong>
-      <small>${escapeHtml(a.subject || '')}${a.dueDate ? ` · Due ${formatDate(a.dueDate)}` : ''} · by ${escapeHtml(a.teacherName)}</small>
+      <small>${escapeHtml(a.subject || '')}${a.className ? ` · ${escapeHtml(a.className)}` : ''}${a.dueDate ? ` · Due ${formatDate(a.dueDate)}` : ''} · by ${escapeHtml(a.teacherName)}</small>
     </div>
-    ${a.completed
-      ? `<span class="pill low">Completed${a.marksObtained != null ? ` · ${fmtNum(a.marksObtained)}/${fmtNum(a.maxMarks)}` : ''}</span>`
-      : '<span class="pill medium">Pending</span>'}
+    ${a.evaluated
+      ? `<span class="pill low">Evaluated${a.marksObtained != null ? ` · ${fmtNum(a.marksObtained)}/${fmtNum(a.maxMarks)}` : ''}</span>`
+      : a.completed
+        ? `<span class="pill today">Submitted${a.marksObtained != null ? ` · ${fmtNum(a.marksObtained)}/${fmtNum(a.maxMarks)}` : ''}</span>`
+        : '<span class="pill medium">Pending</span>'}
+    ${a.feedback ? `<div class="feedback-box"><strong>Teacher feedback:</strong> ${escapeHtml(a.feedback)}</div>` : ''}
+    ${a.submissionText ? `<div class="feedback-box"><strong>Your answer:</strong> ${escapeHtml(a.submissionText)}</div>` : ''}
+    ${a.fileName ? `<div class="muted">📎 ${escapeHtml(a.fileName)}</div>` : ''}
+    <form class="submit-box" data-submit-assignment="${a.assignmentId}">
+      <label>${a.completed ? 'Update your submission' : 'Your answer'}
+        <textarea rows="2" maxlength="5000" placeholder="Write your answer here…" data-submit-text></textarea>
+      </label>
+      <label>Attach file (image/PDF, max 2 MB)
+        <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" data-submit-file />
+      </label>
+      <div class="portal-form-actions">
+        <button class="btn btn-primary" type="submit">${a.completed ? 'Resubmit' : 'Submit assignment'}</button>
+      </div>
+    </form>
     </div>`).join('')
-    : '<p class="muted">No assignments yet. They will appear here when your teacher creates them.</p>';
+    : '<p class="muted">No assignments yet. Join a class above, or they will appear here when your teacher creates them.</p>';
 }
 
 function resetMarkForm() {
@@ -1195,14 +1240,19 @@ async function viewDocument(id) {
 /* ---------- Teacher tab ---------- */
 
 async function loadTeacherPortal() {
-  const [overview, roster, summary, assignments, teacherMarks] = await Promise.all([
+  const [overview, roster, summary, assignments, teacherMarks, teacherClasses,
+         teacherAnnouncements, analytics] = await Promise.all([
     api('/api/teacher/overview'),
     api('/api/teacher/roster'),
     api('/api/teacher/attendance/summary'),
     api('/api/teacher/assignments'),
-    api('/api/teacher/marks')
+    api('/api/teacher/marks'),
+    api('/api/teacher/classes'),
+    api('/api/teacher/announcements'),
+    api('/api/teacher/analytics')
   ]);
-  Object.assign(state.portal, { overview, roster, attendanceSummary: summary, assignments, teacherMarks });
+  Object.assign(state.portal, { overview, roster, attendanceSummary: summary, assignments,
+    teacherMarks, teacherClasses, teacherAnnouncements, analytics });
   if (!state.portal.attendanceDate) {
     state.portal.attendanceDate = todayStr();
     $('attendanceDate').value = state.portal.attendanceDate;
@@ -1238,10 +1288,10 @@ function renderTeacherPortal() {
   $('rosterTable').innerHTML = `
     <thead><tr><th>Name</th><th>Roll no</th><th>Class</th><th>Email</th><th></th></tr></thead>
     <tbody>${roster.length ? roster.map((r) => `
-      <tr><td><strong>${escapeHtml(r.name)}</strong></td>
-        <td>${escapeHtml(r.rollNo || '—')}</td>
-        <td>${escapeHtml(r.className || '—')}</td>
-        <td>${escapeHtml(r.email || '—')}</td>
+      <tr><td data-label="Name"><strong>${escapeHtml(r.name)}</strong></td>
+        <td data-label="Roll no">${escapeHtml(r.rollNo || '—')}</td>
+        <td data-label="Class">${escapeHtml(r.className || '—')}</td>
+        <td data-label="Email">${escapeHtml(r.email || '—')}</td>
         <td><div class="row-actions">
           <button class="small-btn" type="button" data-edit-roster="${r.id}">Edit</button>
           <button class="small-btn danger" type="button" data-delete-roster="${r.id}">Delete</button>
@@ -1258,10 +1308,10 @@ function renderTeacherPortal() {
   $('attendanceSummaryTable').innerHTML = `
     <thead><tr><th>Student</th><th>Roll no</th><th>Present</th><th>Total days</th><th>%</th></tr></thead>
     <tbody>${attendanceSummary.length ? attendanceSummary.map((s) => `
-      <tr><td><strong>${escapeHtml(s.studentName)}</strong></td>
-        <td>${escapeHtml(s.rollNo || '—')}</td>
-        <td>${s.presentDays}</td><td>${s.totalDays}</td>
-        <td><span class="pill ${s.totalDays && s.percent < 75 ? 'overdue' : 'low'}">${s.totalDays ? `${s.percent}%` : '—'}</span></td></tr>`).join('')
+      <tr><td data-label="Student"><strong>${escapeHtml(s.studentName)}</strong></td>
+        <td data-label="Roll no">${escapeHtml(s.rollNo || '—')}</td>
+        <td data-label="Present">${s.presentDays}</td><td data-label="Total">${s.totalDays}</td>
+        <td data-label="%"><span class="pill ${s.totalDays && s.percent < 75 ? 'overdue' : 'low'}">${s.totalDays ? `${s.percent}%` : '—'}</span></td></tr>`).join('')
       : emptyRow(5, 'No students yet.')}
     </tbody>`;
 
@@ -1277,7 +1327,7 @@ function renderTeacherPortal() {
     : '<p class="muted">No assignments yet. Create the first assignment above.</p>';
 
   $('teacherMarksTable').innerHTML = `
-    <thead><tr><th>Student</th><th>Subject</th><th>Sem</th><th>Internal</th><th>Marks</th><th>%</th><th></th></tr></thead>
+    <thead><tr><th>Student</th><th>Subject</th><th>Sem</th><th>Internal</th><th>Marks</th><th>%</th><th>Status</th><th></th></tr></thead>
     <tbody>${teacherMarks.length ? teacherMarks.map((m) => `
       <tr><td><strong>${escapeHtml(m.rosterStudentName || '')}</strong></td>
         <td>${escapeHtml(m.subjectName)}</td>
@@ -1285,12 +1335,71 @@ function renderTeacherPortal() {
         <td>${m.internalMarks == null ? '—' : fmtNum(m.internalMarks)}</td>
         <td>${fmtNum(m.marksObtained)} / ${fmtNum(m.totalMarks)}</td>
         <td>${m.percentage}%</td>
+        <td data-label="Status"><span class="pill ${m.published ? 'low' : 'medium'}">${m.published ? 'Published' : 'Hidden'}</span></td>
         <td><div class="row-actions">
+          <button class="small-btn" type="button" data-publish-mark="${m.id}:${m.published ? 'false' : 'true'}">${m.published ? 'Unpublish' : 'Publish'}</button>
           <button class="small-btn" type="button" data-edit-teacher-mark="${m.id}">Edit</button>
           <button class="small-btn danger" type="button" data-delete-teacher-mark="${m.id}">Delete</button>
         </div></td></tr>`).join('')
-      : emptyRow(7, 'No marks entered yet.')}
+      : emptyRow(8, 'No marks entered yet.')}
     </tbody>`;
+  renderTeacherExtras();
+}
+
+function renderTeacherExtras() {
+  const verified = !state.student || state.student.verified !== false;
+  $('teacherVerifiedBadge').innerHTML = verified
+    ? '<span class="badge verified-badge">✅ Verified teacher</span>'
+    : '<span class="pill medium verified-badge">⏳ Pending verification — an admin will approve your teacher account. You can use all teacher features meanwhile.</span>';
+  const classOptions = (selected) => '<option value="">No class</option>' +
+    state.portal.teacherClasses.map((c) =>
+      `<option value="${c.id}" ${String(selected) === String(c.id) ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+  $('announcementClass').innerHTML = state.portal.teacherClasses.length
+    ? state.portal.teacherClasses.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')
+    : '<option value="">Create a class first</option>';
+  $('rosterClassSelect').innerHTML = classOptions($('rosterClassSelect').value);
+  $('assignmentClass').innerHTML = '<option value="">Whole class list</option>' +
+    state.portal.teacherClasses.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+
+  $('teacherClassesBox').innerHTML = state.portal.teacherClasses.length
+    ? state.portal.teacherClasses.map((c) => `
+      <div class="mini-item wrap"><div class="grow">
+        <strong>${escapeHtml(c.name)}</strong>
+        <small>${escapeHtml(c.subject || '')} · ${c.memberCount} student(s) joined</small></div>
+        <span class="join-code" title="Joining code">${escapeHtml(c.joinCode)}</span>
+        <button class="small-btn" type="button" data-class-members="${c.id}">Members</button>
+        <button class="small-btn danger" type="button" data-delete-class="${c.id}">Delete</button>
+      </div>`).join('')
+    : '<p class="muted">No classes yet. Create your first class above.</p>';
+
+  $('teacherAnnouncementsBox').innerHTML = state.portal.teacherAnnouncements.length
+    ? state.portal.teacherAnnouncements.slice(0, 5).map((a) => `
+      <div class="mini-item"><div class="grow"><strong>${escapeHtml(a.title)}</strong>
+        <small>${escapeHtml(a.className || '')} · ${escapeHtml(a.message)}</small></div></div>`).join('')
+    : '<p class="muted">No announcements yet.</p>';
+
+  const an = state.portal.analytics;
+  if (!an) { $('analyticsBox').innerHTML = '<p class="muted">Analytics will appear here.</p>'; return; }
+  const bar = (label, percent, right) => `
+    <div class="bar-row"><span>${escapeHtml(label)}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, percent))}%"></div></div>
+      <span class="row-meta">${escapeHtml(right)}</span></div>`;
+  const maxDist = Math.max(1, ...an.gradeDistribution.map((g) => g.count));
+  $('analyticsBox').innerHTML = `
+    <h3>Average % by subject</h3>
+    ${an.subjectAverages.length ? an.subjectAverages.map((s) =>
+      bar(s.subject, s.averagePercent, `${s.averagePercent}% (${s.count})`)).join('')
+      : '<p class="muted">Enter student marks to see subject performance.</p>'}
+    <h3 style="margin-top:1rem">Grade distribution</h3>
+    ${an.gradeDistribution.map((g) => bar(g.label, g.count * 100 / maxDist, String(g.count))).join('')}
+    <h3 style="margin-top:1rem">Assignment completion</h3>
+    ${an.assignmentCompletion.length ? an.assignmentCompletion.map((a) =>
+      bar(a.title, a.percent, `${a.completed}/${a.total}`)).join('')
+      : '<p class="muted">No assignments yet.</p>'}
+    <h3 style="margin-top:1rem">Attendance trend by month</h3>
+    ${an.attendanceTrend.length ? an.attendanceTrend.map((m) =>
+      bar(m.month, m.percent, `${m.percent}%`)).join('')
+      : '<p class="muted">Take attendance to see the trend.</p>'}`;
 }
 
 function renderAttendanceList() {
@@ -1354,7 +1463,8 @@ async function handleRosterSubmit(event) {
     name: $('rosterName').value.trim(),
     rollNo: $('rosterRoll').value.trim() || null,
     className: $('rosterClass').value.trim() || null,
-    email: $('rosterEmail').value.trim() || null
+    email: $('rosterEmail').value.trim() || null,
+    classId: Number($('rosterClassSelect').value) || null
   };
   try {
     if (id) {
@@ -1387,7 +1497,8 @@ async function handleAssignmentSubmit(event) {
     title: $('assignmentTitle').value.trim(),
     subject: $('assignmentSubject').value.trim() || null,
     dueDate: $('assignmentDue').value || null,
-    maxMarks: Number($('assignmentMax').value)
+    maxMarks: Number($('assignmentMax').value),
+    classId: Number($('assignmentClass').value) || null
   };
   try {
     if (id) {
@@ -1419,6 +1530,12 @@ async function openSubmissions(assignmentId) {
       </label>
       <input type="number" min="0" step="0.5" placeholder="Marks" data-sub-marks
         value="${s.marksObtained == null ? '' : s.marksObtained}" aria-label="Marks obtained" />
+      ${s.submissionText ? `<div class="feedback-box"><strong>Student answer:</strong> ${escapeHtml(s.submissionText)}</div>` : ''}
+      ${s.fileName ? `<button class="small-btn" type="button" data-sub-file="${s.rosterStudentId}">📎 ${escapeHtml(s.fileName)}</button>` : ''}
+      <label style="flex:1;min-width:200px">Feedback
+        <input type="text" maxlength="2000" placeholder="Feedback for the student" data-sub-feedback
+          value="${escapeHtml(s.feedback || '')}" />
+      </label>
     </div>`).join('')
     : '<p class="muted">Add class students first.</p>';
   $('submissionError').textContent = '';
@@ -1434,7 +1551,8 @@ async function handleSubmissionSubmit(event) {
     rosterStudentId: Number(row.dataset.submissionRow),
     completed: row.querySelector('[data-sub-completed]').checked,
     marksObtained: row.querySelector('[data-sub-marks]').value === ''
-      ? null : Number(row.querySelector('[data-sub-marks]').value)
+      ? null : Number(row.querySelector('[data-sub-marks]').value),
+    feedback: row.querySelector('[data-sub-feedback]').value.trim() || null
   }));
   try {
     await api(`/api/teacher/assignments/${assignmentId}/submissions`, {
@@ -1485,7 +1603,268 @@ async function handleTeacherMarkSubmit(event) {
   }
 }
 
+
+/* ---------- Portal v2: classes, grading, notifications, admin ---------- */
+
+function renderMyClasses() {
+  $('myClassesBox').innerHTML = state.portal.myClasses.length
+    ? state.portal.myClasses.map((c) => `
+      <div class="mini-item"><div class="grow"><strong>${escapeHtml(c.name)}</strong>
+        <small>${escapeHtml(c.subject || '')} · Teacher: ${escapeHtml(c.teacherName)} · ${c.memberCount} student(s)</small></div>
+        <span class="join-code">${escapeHtml(c.joinCode)}</span></div>`).join('')
+    : '<p class="muted">You have not joined any class yet. Ask your teacher for the joining code.</p>';
+  $('announcementsBox').innerHTML = state.portal.announcements.length
+    ? state.portal.announcements.map((a) => `
+      <div class="mini-item"><div class="grow"><strong>${escapeHtml(a.title)}</strong>
+        <small>${escapeHtml(a.className || '')} · ${escapeHtml(a.teacherName)}</small>
+        <div>${escapeHtml(a.message)}</div></div></div>`).join('')
+    : '<p class="muted">No announcements yet.</p>';
+}
+
+function renderGradingBands() {
+  $('gradingBandsBox').innerHTML = state.portal.gradingBands.map((b, i) => `
+    <div class="band-row" data-band-row="${i}">
+      <label>Minimum %
+        <input type="number" min="0" max="100" step="1" value="${b.minPercent}" data-band-min />
+      </label>
+      <label>Grade points
+        <input type="number" min="0" max="10" step="1" value="${b.points}" data-band-points />
+      </label>
+      <button class="small-btn danger" type="button" data-remove-band="${i}">Remove</button>
+    </div>`).join('');
+}
+
+async function loadNotifications() {
+  if (!state.token) return;
+  state.portal.notifications = await api('/api/notifications');
+  renderNotifications();
+  renderChrome(todayStr());
+}
+
+function renderNotifications() {
+  const { items } = state.portal.notifications;
+  $('notificationList').innerHTML = items.length ? items.map((n) => `
+    <div class="mini-item notification-item ${n.read ? '' : 'unread'}">
+      <div class="grow"><strong>${escapeHtml(n.title)}</strong>
+        <small>${escapeHtml(n.type)} · ${timeAgo(n.createdAt)}</small>
+        <div>${escapeHtml(n.message)}</div></div>
+      ${n.read ? '' : `<button class="small-btn" type="button" data-read-notification="${n.id}">Mark read</button>`}
+    </div>`).join('')
+    : '<p class="muted">No notifications yet. Assignment, marks, attendance and announcement updates will appear here.</p>';
+}
+
+async function loadAdmin() {
+  state.portal.adminTeachers = await api('/api/admin/teachers');
+  $('adminTeachersBox').innerHTML = state.portal.adminTeachers.length
+    ? state.portal.adminTeachers.map((teacher) => `
+      <div class="mini-item wrap"><div class="grow"><strong>${escapeHtml(teacher.name)}</strong>
+        <small>${escapeHtml(teacher.email)}</small></div>
+        <span class="pill ${teacher.verified ? 'low' : 'medium'}">${teacher.verified ? 'Verified' : 'Pending'}</span>
+        <button class="small-btn" type="button" data-verify-teacher="${teacher.id}:${teacher.verified ? 'false' : 'true'}">
+          ${teacher.verified ? 'Unverify' : 'Approve'}</button>
+      </div>`).join('')
+    : '<p class="muted">No teacher accounts yet.</p>';
+}
+
+function currentMonthValue() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+}
+
+async function loadMonthlyReport() {
+  const month = $('monthlyMonth').value || currentMonthValue();
+  const rows = await api(`/api/teacher/attendance/monthly?month=${month}`);
+  $('monthlyTable').innerHTML = `
+    <thead><tr><th>Student</th><th>Roll no</th><th>Present</th><th>Total</th><th>%</th><th>Warning</th></tr></thead>
+    <tbody>${rows.length ? rows.map((r) => `
+      <tr><td data-label="Student"><strong>${escapeHtml(r.studentName)}</strong></td>
+        <td data-label="Roll no">${escapeHtml(r.rollNo || '—')}</td>
+        <td data-label="Present">${r.presentDays}</td>
+        <td data-label="Total">${r.totalDays}</td>
+        <td data-label="%">${r.totalDays ? `${r.percent}%` : '—'}</td>
+        <td data-label="Warning">${r.lowAttendanceWarning
+          ? '<span class="pill overdue">⚠️ Below 75%</span>' : '<span class="pill low">OK</span>'}</td></tr>`).join('')
+      : emptyRow(6, 'No students yet.')}
+    </tbody>`;
+}
+
+async function loadMyMonthly() {
+  const month = $('myMonthlyMonth').value || currentMonthValue();
+  const data = await api(`/api/student/attendance/monthly?month=${month}`);
+  $('myMonthlyBox').innerHTML = !data.linked
+    ? '<p class="muted">Join a class or ask your teacher to add your email to see monthly attendance.</p>'
+    : `<p><strong>${escapeHtml(data.month)}</strong>: ${data.presentDays}/${data.totalDays} days
+        (${data.percent}%) ${data.lowAttendanceWarning
+          ? '<span class="pill overdue">⚠️ Below 75% — be careful!</span>' : ''}</p>
+       <div class="mini-list">${data.days.map((d) => `
+        <div class="mini-item"><div class="grow"><strong>${formatDate(d.date)}</strong>
+          <small>Marked by ${escapeHtml(d.teacherName)}</small></div>
+          <span class="pill ${d.present ? 'low' : 'overdue'}">${d.present ? 'Present' : 'Absent'}</span>
+        </div>`).join('') || '<p class="muted">No attendance marked this month.</p>'}</div>`;
+}
+
+function collectBands() {
+  return [...document.querySelectorAll('[data-band-row]')].map((row) => ({
+    minPercent: Number(row.querySelector('[data-band-min]').value),
+    points: Number(row.querySelector('[data-band-points]').value)
+  }));
+}
+
+async function publishAll(published) {
+  try {
+    await api('/api/teacher/marks/publish-all', {
+      method: 'PUT', body: JSON.stringify({ published })
+    });
+    toast(published ? 'All marks published ✓ Students notified' : 'All marks hidden from students');
+    await loadTeacherPortal();
+  } catch (e) { toast(e.message); }
+}
+
 function bindPortalEvents() {
+  $('monthlyMonth').value = currentMonthValue();
+  $('myMonthlyMonth').value = currentMonthValue();
+
+  document.querySelectorAll('[data-bottom-view]').forEach((btn) =>
+    btn.addEventListener('click', () => switchView(btn.dataset.bottomView)));
+  $('bottomMoreBtn').addEventListener('click', () => { $('moreBackdrop').hidden = false; });
+  $('moreCloseBtn').addEventListener('click', () => { $('moreBackdrop').hidden = true; });
+  $('moreBackdrop').addEventListener('click', (e) => {
+    if (e.target === $('moreBackdrop')) $('moreBackdrop').hidden = true;
+  });
+  document.querySelectorAll('[data-more-view]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      $('moreBackdrop').hidden = true;
+      switchView(btn.dataset.moreView);
+    }));
+  $('moreSubjectsBtn').addEventListener('click', () => {
+    $('moreBackdrop').hidden = true; openSubjectsModal();
+  });
+  $('moreThemeBtn').addEventListener('click', () => $('themeBtn').click());
+  $('moreExportBtn').addEventListener('click', () => {
+    $('moreBackdrop').hidden = true; exportTasks();
+  });
+  $('moreLogoutBtn').addEventListener('click', () => {
+    $('moreBackdrop').hidden = true; logout();
+  });
+
+  $('bellBtn').addEventListener('click', async () => {
+    $('notificationsCard').hidden = !$('notificationsCard').hidden;
+    if (!$('notificationsCard').hidden) {
+      try { await loadNotifications(); } catch (e) { toast(e.message); }
+    }
+  });
+  $('closeNotificationsBtn').addEventListener('click', () => {
+    $('notificationsCard').hidden = true;
+  });
+  $('markAllReadBtn').addEventListener('click', async () => {
+    try {
+      state.portal.notifications = await api('/api/notifications/read-all', { method: 'PUT' });
+      renderNotifications(); renderChrome(todayStr());
+    } catch (e) { toast(e.message); }
+  });
+
+  $('joinClassForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      const joined = await api('/api/student/classes/join', {
+        method: 'POST',
+        body: JSON.stringify({ code: $('joinClassCode').value.trim().toUpperCase() })
+      });
+      toast(`Joined ${joined.name} ✓`);
+      $('joinClassForm').reset();
+      $('joinClassError').textContent = '';
+      await loadStudentPortal();
+      await loadNotifications().catch(() => {});
+    } catch (e) { $('joinClassError').textContent = e.message; }
+  });
+
+  $('classForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      const created = await api('/api/teacher/classes', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: $('className').value.trim(),
+          subject: $('classSubject').value.trim() || null
+        })
+      });
+      toast(`Class created ✓ Joining code: ${created.joinCode}`);
+      $('classForm').reset();
+      $('classError').textContent = '';
+      await loadTeacherPortal();
+    } catch (e) { $('classError').textContent = e.message; }
+  });
+
+  $('announcementForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const classId = $('announcementClass').value;
+    if (!classId) { $('announcementError').textContent = 'Create a class first.'; return; }
+    try {
+      await api(`/api/teacher/classes/${classId}/announcements`, {
+        method: 'POST',
+        body: JSON.stringify({
+          title: $('announcementTitle').value.trim(),
+          message: $('announcementMessage').value.trim()
+        })
+      });
+      toast('Announcement posted ✓ Students notified');
+      $('announcementForm').reset();
+      $('announcementError').textContent = '';
+      await loadTeacherPortal();
+    } catch (e) { $('announcementError').textContent = e.message; }
+  });
+
+  $('addBandBtn').addEventListener('click', () => {
+    state.portal.gradingBands = collectBands();
+    state.portal.gradingBands.push({ minPercent: 0, points: 0 });
+    renderGradingBands();
+  });
+  $('saveGradingBtn').addEventListener('click', async () => {
+    try {
+      const saved = await api('/api/student/grading-config', {
+        method: 'PUT', body: JSON.stringify({ bands: collectBands() })
+      });
+      state.portal.gradingBands = saved.bands;
+      $('gradingError').textContent = '';
+      toast('Grading rules saved ✓ CGPA updated');
+      await loadStudentPortal();
+    } catch (e) { $('gradingError').textContent = e.message; }
+  });
+
+  $('monthlyReportBtn').addEventListener('click', () =>
+    loadMonthlyReport().catch((e) => toast(e.message)));
+  $('myMonthlyBtn').addEventListener('click', () =>
+    loadMyMonthly().catch((e) => toast(e.message)));
+  $('publishAllBtn').addEventListener('click', () => publishAll(true));
+  $('unpublishAllBtn').addEventListener('click', () => publishAll(false));
+
+  document.addEventListener('submit', async (event) => {
+    const form = event.target.closest('[data-submit-assignment]');
+    if (!form) return;
+    event.preventDefault();
+    const assignmentId = form.dataset.submitAssignment;
+    const text = form.querySelector('[data-submit-text]').value.trim();
+    const file = form.querySelector('[data-submit-file]').files[0];
+    if (!text && !file) { toast('Please write your answer or attach a file.'); return; }
+    if (file && file.size > 2 * 1024 * 1024) {
+      toast('File is too large. Please upload a file under 2 MB.'); return;
+    }
+    const data = new FormData();
+    if (text) data.append('text', text);
+    if (file) data.append('file', file);
+    try {
+      const response = await fetch(`/api/student/assignments/${assignmentId}/submit`, {
+        method: 'POST',
+        headers: state.token ? { Authorization: `Bearer ${state.token}` } : {},
+        body: data
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || 'Submission failed. Please try again.');
+      toast('Assignment submitted ✓');
+      await loadStudentPortal();
+    } catch (e) { toast(e.message); }
+  });
+
   $('markForm').addEventListener('submit', handleMarkSubmit);
   $('cancelMarkEdit').addEventListener('click', resetMarkForm);
   $('docForm').addEventListener('submit', handleDocSubmit);
@@ -1503,6 +1882,81 @@ function bindPortalEvents() {
   $('cancelTeacherMarkEdit').addEventListener('click', resetTeacherMarkForm);
 
   document.addEventListener('click', async (event) => {
+    const readNotif = event.target.closest('[data-read-notification]');
+    if (readNotif) {
+      try {
+        state.portal.notifications = await api(
+          `/api/notifications/${readNotif.dataset.readNotification}/read`, { method: 'PUT' });
+        renderNotifications(); renderChrome(todayStr());
+      } catch (e) { toast(e.message); }
+      return;
+    }
+    const removeBand = event.target.closest('[data-remove-band]');
+    if (removeBand) {
+      state.portal.gradingBands = collectBands();
+      state.portal.gradingBands.splice(Number(removeBand.dataset.removeBand), 1);
+      renderGradingBands();
+      return;
+    }
+    const membersBtn = event.target.closest('[data-class-members]');
+    if (membersBtn) {
+      try {
+        const members = await api(`/api/teacher/classes/${membersBtn.dataset.classMembers}/members`);
+        $('classMembersBox').innerHTML = members.length ? members.map((m) => `
+          <div class="mini-item"><div class="grow"><strong>${escapeHtml(m.name)}</strong>
+            <small>${escapeHtml(m.email)}</small></div></div>`).join('')
+          : '<p class="muted">No students have joined this class yet. Share the joining code.</p>';
+      } catch (e) { toast(e.message); }
+      return;
+    }
+    const deleteClassBtn = event.target.closest('[data-delete-class]');
+    if (deleteClassBtn) {
+      askConfirm('Delete this class?',
+        'Students will be removed from the class. Their marks, attendance and submissions stay saved.',
+        'Yes, delete', async () => {
+          try {
+            await api(`/api/teacher/classes/${deleteClassBtn.dataset.deleteClass}`, { method: 'DELETE' });
+            toast('Class deleted');
+            await loadTeacherPortal();
+          } catch (e) { toast(e.message); }
+        });
+      return;
+    }
+    const publishBtn = event.target.closest('[data-publish-mark]');
+    if (publishBtn) {
+      const [id, value] = publishBtn.dataset.publishMark.split(':');
+      try {
+        await api(`/api/teacher/marks/${id}/publish`, {
+          method: 'PUT', body: JSON.stringify({ published: value === 'true' })
+        });
+        toast(value === 'true' ? 'Marks published ✓ Student notified' : 'Marks hidden from student');
+        await loadTeacherPortal();
+      } catch (e) { toast(e.message); }
+      return;
+    }
+    const verifyBtn = event.target.closest('[data-verify-teacher]');
+    if (verifyBtn) {
+      const [id, value] = verifyBtn.dataset.verifyTeacher.split(':');
+      try {
+        await api(`/api/admin/teachers/${id}/verify`, {
+          method: 'PUT', body: JSON.stringify({ verified: value === 'true' })
+        });
+        toast(value === 'true' ? 'Teacher approved ✓' : 'Teacher marked pending');
+        await loadAdmin();
+      } catch (e) { toast(e.message); }
+      return;
+    }
+    const subFile = event.target.closest('[data-sub-file]');
+    if (subFile) {
+      try {
+        const response = await fetch(
+          `/api/teacher/assignments/${state.portal.openAssignmentId}/submissions/${subFile.dataset.subFile}/file`,
+          { headers: state.token ? { Authorization: `Bearer ${state.token}` } : {} });
+        if (!response.ok) throw new Error('Could not open the submitted file.');
+        window.open(URL.createObjectURL(await response.blob()), '_blank');
+      } catch (e) { toast(e.message); }
+      return;
+    }
     const att = event.target.closest('[data-attendance]');
     if (att) {
       const [id, value] = att.dataset.attendance.split(':');
@@ -1562,6 +2016,7 @@ function bindPortalEvents() {
         $('rosterRoll').value = r.rollNo || '';
         $('rosterClass').value = r.className || '';
         $('rosterEmail').value = r.email || '';
+        $('rosterClassSelect').value = r.classId || '';
         $('saveRosterBtn').textContent = 'Save student';
         $('cancelRosterEdit').hidden = false;
         $('rosterName').focus();
@@ -1597,6 +2052,7 @@ function bindPortalEvents() {
         $('assignmentSubject').value = a.subject || '';
         $('assignmentDue').value = a.dueDate || '';
         $('assignmentMax').value = a.maxMarks;
+        $('assignmentClass').value = a.classId || '';
         $('saveAssignmentBtn').textContent = 'Save assignment';
         $('cancelAssignmentEdit').hidden = false;
         $('assignmentTitle').focus();
@@ -1652,6 +2108,9 @@ function bindPortalEvents() {
 /* ================= Start ================= */
 
 async function start() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
   bindEvents();
   applyTheme(localStorage.getItem(THEME_KEY) || 'light');
   setAuthMode('login');

@@ -7,6 +7,7 @@ import com.studyflow.model.Subject;
 import com.studyflow.repository.StudentRepository;
 import com.studyflow.repository.SubjectRepository;
 import com.studyflow.security.JwtService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +32,10 @@ public class AuthService {
     private final JwtService jwtService;
     private final ActivityService activity;
 
+    /** Optional: the account registered with this email becomes ADMIN (teacher approval). */
+    @Value("${app.admin-email:}")
+    private String adminEmail;
+
     public AuthService(StudentRepository students, SubjectRepository subjects,
                        PasswordEncoder passwordEncoder, JwtService jwtService,
                        ActivityService activity) {
@@ -49,7 +54,20 @@ public class AuthService {
         }
         Student newStudent = new Student(
                 request.name().trim(), email, passwordEncoder.encode(request.password()));
-        newStudent.setRole(request.role()); // null -> STUDENT (default)
+        // Role rules: ADMIN can never be self-chosen. Only the configured
+        // ADMIN_EMAIL account becomes admin; new teachers start unverified
+        // (badge shown until an admin approves; features still work).
+        if (adminEmail != null && !adminEmail.isBlank()
+                && email.equalsIgnoreCase(adminEmail.trim())) {
+            newStudent.setRole(Student.Role.ADMIN);
+            newStudent.setVerified(true);
+        } else if (request.role() == Student.Role.TEACHER) {
+            newStudent.setRole(Student.Role.TEACHER);
+            newStudent.setVerified(false);
+        } else {
+            newStudent.setRole(Student.Role.STUDENT);
+            newStudent.setVerified(true);
+        }
         Student student = students.save(newStudent);
 
         for (String[] subject : DEFAULT_SUBJECTS) {
@@ -59,12 +77,19 @@ public class AuthService {
         return new Dtos.AuthResponse(jwtService.createToken(student), Dtos.StudentDto.from(student));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Dtos.AuthResponse login(Dtos.LoginRequest request) {
         Student student = students.findByEmailIgnoreCase(request.email().trim())
                 .orElseThrow(() -> new ApiExceptions.BadRequest("Invalid email or password."));
         if (!passwordEncoder.matches(request.password(), student.getPasswordHash())) {
             throw new ApiExceptions.BadRequest("Invalid email or password.");
+        }
+        if (adminEmail != null && !adminEmail.isBlank()
+                && student.getEmail().equalsIgnoreCase(adminEmail.trim())
+                && student.getRole() != Student.Role.ADMIN) {
+            student.setRole(Student.Role.ADMIN);
+            student.setVerified(true);
+            students.save(student);
         }
         return new Dtos.AuthResponse(jwtService.createToken(student), Dtos.StudentDto.from(student));
     }

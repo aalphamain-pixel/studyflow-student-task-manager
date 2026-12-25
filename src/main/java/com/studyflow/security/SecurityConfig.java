@@ -46,7 +46,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // The website itself and the login/register endpoints are public.
-                        .requestMatchers("/", "/index.html", "/styles.css", "/app.js", "/favicon.ico", "/favicon.svg").permitAll()
+                        .requestMatchers("/", "/index.html", "/styles.css", "/app.js", "/favicon.ico", "/favicon.svg",
+                                "/manifest.json", "/sw.js", "/icon.svg").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         // Everything else needs a valid login token.

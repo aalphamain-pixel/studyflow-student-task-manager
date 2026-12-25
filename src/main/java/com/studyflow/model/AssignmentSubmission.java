@@ -32,6 +32,22 @@ public class AssignmentSubmission {
             foreignKey = @ForeignKey(name = "fk_submissions_roster"))
     private RosterStudent rosterStudent;
 
+    @Column(name = "submission_text", length = 5000)
+    private String submissionText;
+    @Column(name = "file_name", length = 200)
+    private String fileName;
+    @Column(name = "file_content_type", length = 100)
+    private String fileContentType;
+    @Lob
+    @Column(name = "file_data", columnDefinition = "LONGBLOB")
+    private byte[] fileData;
+    @Column(length = 2000)
+    private String feedback;
+    @Column(nullable = false)
+    private boolean evaluated;
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -44,5 +60,12 @@ public class AssignmentSubmission {
     public void setAssignment(ClassAssignment assignment) { this.assignment = assignment; }
     public RosterStudent getRosterStudent() { return rosterStudent; }
     public void setRosterStudent(RosterStudent rosterStudent) { this.rosterStudent = rosterStudent; }
+    public String getSubmissionText(){return submissionText;} public void setSubmissionText(String v){submissionText=v;}
+    public String getFileName(){return fileName;} public void setFileName(String v){fileName=v;}
+    public String getFileContentType(){return fileContentType;} public void setFileContentType(String v){fileContentType=v;}
+    public byte[] getFileData(){return fileData;} public void setFileData(byte[] v){fileData=v;}
+    public String getFeedback(){return feedback;} public void setFeedback(String v){feedback=v;}
+    public boolean isEvaluated(){return evaluated;} public void setEvaluated(boolean v){evaluated=v;}
+    public Instant getSubmittedAt(){return submittedAt;} public void setSubmittedAt(Instant v){submittedAt=v;}
     public Instant getCreatedAt() { return createdAt; }
 }

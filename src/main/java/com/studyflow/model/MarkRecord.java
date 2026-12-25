@@ -45,6 +45,10 @@ public class MarkRecord {
             foreignKey = @ForeignKey(name = "fk_marks_roster"))
     private RosterStudent rosterStudent;
 
+    /** Null = legacy/self mark (visible). Teacher marks start unpublished (false). */
+    @Column(name = "published")
+    private Boolean published;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -81,5 +85,8 @@ public class MarkRecord {
     public void setOwner(Student owner) { this.owner = owner; }
     public RosterStudent getRosterStudent() { return rosterStudent; }
     public void setRosterStudent(RosterStudent rosterStudent) { this.rosterStudent = rosterStudent; }
+    public Boolean getPublished() { return published; }
+    public boolean isPublished() { return published == null || published; }
+    public void setPublished(Boolean published) { this.published = published; }
     public Instant getCreatedAt() { return createdAt; }
 }

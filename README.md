@@ -65,8 +65,11 @@ and a progress API were added.
 | Calendar | Monthly view, deadlines on days, click a day, add a task for that day |
 | Progress | Completion ring, last-7-days chart, subject-wise progress, priority breakdown, insights |
 | Account | Register (choose Student or Teacher role), login, logout, BCrypt hashing, per-account data isolation |
-| 🎓 Student tab | Enter subject marks with automatic semester GPA + CGPA, save marksheet/document copies (image/PDF upload), view my attendance % and my assignments from my teacher |
-| 👩‍🏫 Teacher tab | Class roster, take daily attendance with % per student, create assignments and mark completion + marks, enter student marks, class overview (low attendance, toppers, pending assignments) |
+| 🎓 Student tab | Join classes with a joining code, enter subject marks with automatic semester GPA + CGPA (configurable university grading bands), save private marksheet/document copies, view attendance % + monthly report with low-attendance warnings, submit assignments (text + file) and see teacher marks/feedback, announcements |
+| 👩‍🏫 Teacher tab | Create classes with unique joining codes, class roster, daily + monthly attendance reports, assignments with student submissions and evaluation (marks + feedback), enter marks with publish/unpublish control, announcements, class analytics (subject averages, grade distribution, completion, attendance trend), overview (low attendance, toppers) |
+| 🔔 Notifications | In-app bell with unread count: new assignments, submissions, evaluated work, published marks, low-attendance warnings, announcements, class joins |
+| 🛡️ Admin | Set `ADMIN_EMAIL` env var — that account approves teacher verification (new teachers show a pending-verification badge until approved) |
+| 📱 Mobile / PWA | App-like mobile layout with bottom navigation, stacked cards, tables become cards, installable to home screen (manifest + service worker caching only the static shell, never API/auth) |
 | AI Assistant | Ask study doubts, AI study-plan maker and smart suggestions based on your real tasks (Groq API). Optional: set a free `AI_API_KEY` from [console.groq.com](https://console.groq.com); without a key, study plan + suggestions still work with smart rules |
 | Extras | Dark mode, mobile responsive, form validation, toast notifications, loading spinner, export/import JSON backup, sample tasks |
 
@@ -195,6 +198,15 @@ All endpoints except register/login/health need
 | GET/POST/PUT/DELETE | `/api/student/marks` | My marks + semester GPA/CGPA summary |
 | GET/POST/DELETE | `/api/student/documents` (+ `/{id}/download`) | My marksheet/document vault (image/PDF, max 2 MB) |
 | GET | `/api/student/attendance`, `/api/student/assignments` | My attendance % and assignments (linked by teacher roster email) |
+| GET/POST | `/api/student/classes`, `/api/student/classes/join` | My classes / join by code |
+| POST | `/api/student/assignments/{id}/submit` | Submit assignment (text + optional file ≤2 MB) |
+| GET/PUT | `/api/student/grading-config` | My GPA grade bands |
+| GET | `/api/student/attendance/monthly?month=YYYY-MM`, `/api/student/announcements` | Monthly attendance, announcements |
+| GET/POST/DELETE | `/api/teacher/classes` (+ `/{id}/members`, `/{id}/announcements`) | Classes, joining codes, announcements |
+| PUT | `/api/teacher/marks/{id}/publish`, `/api/teacher/marks/publish-all` | Publish/hide marks for students |
+| GET | `/api/teacher/attendance/monthly?month=YYYY-MM`, `/api/teacher/analytics` | Monthly report, class analytics |
+| GET/PUT | `/api/notifications` (+ `/{id}/read`, `/read-all`) | In-app notifications |
+| GET/PUT | `/api/admin/teachers` (+ `/{id}/verify`) | Admin teacher verification |
 | GET | `/api/teacher/overview` | Class overview: average attendance, low attendance, toppers, pending assignments |
 | GET/POST/PUT/DELETE | `/api/teacher/roster` | Class student list |
 | GET/POST | `/api/teacher/attendance` (+ `/summary`) | Take attendance by date, % per student |

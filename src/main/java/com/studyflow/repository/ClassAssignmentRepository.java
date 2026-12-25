@@ -10,4 +10,6 @@ public interface ClassAssignmentRepository extends JpaRepository<ClassAssignment
     List<ClassAssignment> findByTeacherIdOrderByCreatedAtDesc(Long teacherId);
     Optional<ClassAssignment> findByIdAndTeacherId(Long id, Long teacherId);
     List<ClassAssignment> findByTeacherIdIn(List<Long> teacherIds);
+    List<ClassAssignment> findBySchoolClassIdInOrderByCreatedAtDesc(List<Long> classIds);
+    void deleteBySchoolClassId(Long classId);
 }

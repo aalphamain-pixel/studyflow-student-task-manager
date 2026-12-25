@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#5b5bd6" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="StudyFlow" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
   <meta name="description" content="StudyFlow — a modern student task manager with dashboard, calendar, subjects and progress tracking." />
   <title>StudyFlow · Student Task Manager</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -76,6 +83,7 @@
         <button class="nav-item" type="button" data-view="ai"><span aria-hidden="true">🤖</span> AI Assistant</button>
         <button class="nav-item" type="button" data-view="student" id="navStudent" hidden><span aria-hidden="true">🎓</span> Student</button>
         <button class="nav-item" type="button" data-view="teacher" id="navTeacher" hidden><span aria-hidden="true">👩‍🏫</span> Teacher</button>
+        <button class="nav-item" type="button" data-view="admin" id="navAdmin" hidden><span aria-hidden="true">🛡️</span> Admin</button>
       </nav>
 
       <div class="user-chip">
@@ -118,9 +126,20 @@
             <span aria-hidden="true">⌕</span>
             <input id="globalSearch" type="search" placeholder="Search tasks…" aria-label="Search tasks" />
           </label>
+          <button class="icon-btn bell-btn" id="bellBtn" type="button" title="Notifications" aria-label="Notifications">🔔<span class="bell-count" id="bellCount" hidden>0</span></button>
           <button class="btn btn-primary" id="addTaskBtn" type="button">+ Add task</button>
         </div>
       </header>
+
+      <article class="card notifications-card" id="notificationsCard" hidden>
+        <div class="card-head"><h2>🔔 Notifications</h2>
+          <div class="portal-form-actions">
+            <button class="btn btn-ghost" id="markAllReadBtn" type="button">Mark all read</button>
+            <button class="btn btn-ghost" id="closeNotificationsBtn" type="button">Close</button>
+          </div>
+        </div>
+        <div id="notificationList" class="mini-list"></div>
+      </article>
 
       <!-- ===== DASHBOARD VIEW ===== -->
       <section class="view active" id="view-dashboard" aria-label="Dashboard">
@@ -329,6 +348,27 @@
       <section class="view" id="view-student" aria-label="Student">
         <div class="stats-grid" id="studentStats"></div>
 
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head"><h2>🏫 My classes</h2></div>
+            <p class="muted">Join your teacher's class with the 6-character joining code.</p>
+            <form id="joinClassForm" class="portal-form">
+              <label>Joining code
+                <input id="joinClassCode" type="text" maxlength="12" placeholder="e.g. AB3K9X" required style="text-transform:uppercase" />
+              </label>
+              <div class="portal-form-actions">
+                <button class="btn btn-primary" type="submit">Join class</button>
+              </div>
+            </form>
+            <p class="form-error" id="joinClassError" role="alert"></p>
+            <div id="myClassesBox" class="mini-list"></div>
+          </article>
+          <article class="card">
+            <div class="card-head"><h2>📣 Announcements</h2></div>
+            <div id="announcementsBox" class="mini-list"></div>
+          </article>
+        </div>
+
         <article class="card">
           <div class="card-head">
             <h2>📊 My marks &amp; CGPA</h2>
@@ -364,6 +404,14 @@
           <p class="form-error" id="markError" role="alert"></p>
           <div id="semesterGpas" class="chips"></div>
           <div class="table-wrap"><table class="portal-table" id="marksTable"></table></div>
+          <div class="card-head" style="margin-top:1.2rem"><h2>⚙️ My university grading rules</h2></div>
+          <p class="muted">Set the grade bands your university uses (minimum % → grade points). CGPA uses these rules.</p>
+          <div id="gradingBandsBox"></div>
+          <p class="form-error" id="gradingError" role="alert"></p>
+          <div class="portal-form-actions">
+            <button class="btn btn-ghost" id="addBandBtn" type="button">+ Add band</button>
+            <button class="btn btn-primary" id="saveGradingBtn" type="button">Save grading rules</button>
+          </div>
         </article>
 
         <div class="grid-2">
@@ -389,6 +437,15 @@
           <article class="card">
             <div class="card-head"><h2>✅ My attendance</h2><span class="badge" id="myAttendanceBadge">—</span></div>
             <div id="myAttendanceBox"></div>
+            <div class="portal-form" style="margin-top:.8rem">
+              <label>Monthly report
+                <input id="myMonthlyMonth" type="month" />
+              </label>
+              <div class="portal-form-actions">
+                <button class="btn btn-ghost" id="myMonthlyBtn" type="button">Show month</button>
+              </div>
+            </div>
+            <div id="myMonthlyBox"></div>
             <div class="card-head" style="margin-top:1.2rem"><h2>📝 My assignments</h2></div>
             <div id="myAssignmentsBox" class="mini-list"></div>
           </article>
@@ -397,7 +454,49 @@
 
       <!-- ===== TEACHER VIEW ===== -->
       <section class="view" id="view-teacher" aria-label="Teacher">
+        <div id="teacherVerifiedBadge"></div>
         <div class="stats-grid" id="teacherStats"></div>
+
+        <article class="card">
+          <div class="card-head"><h2>🏫 My classes &amp; joining codes</h2></div>
+          <p class="muted">Create a class and share its joining code. Students join from their Student tab.</p>
+          <form id="classForm" class="portal-form">
+            <label>Class name *
+              <input id="className" type="text" maxlength="100" placeholder="e.g. CSE-A" required />
+            </label>
+            <label>Subject
+              <input id="classSubject" type="text" maxlength="100" placeholder="e.g. DBMS" />
+            </label>
+            <div class="portal-form-actions">
+              <button class="btn btn-primary" type="submit">Create class</button>
+            </div>
+          </form>
+          <p class="form-error" id="classError" role="alert"></p>
+          <div id="teacherClassesBox" class="mini-list"></div>
+          <div id="classMembersBox" class="mini-list" style="margin-top:.8rem"></div>
+          <div class="card-head" style="margin-top:1.2rem"><h2>📣 Post announcement</h2></div>
+          <form id="announcementForm" class="portal-form">
+            <label>Class *
+              <select id="announcementClass" required></select>
+            </label>
+            <label>Title *
+              <input id="announcementTitle" type="text" maxlength="150" required />
+            </label>
+            <label>Message *
+              <input id="announcementMessage" type="text" maxlength="2000" required />
+            </label>
+            <div class="portal-form-actions">
+              <button class="btn btn-primary" type="submit">Post announcement</button>
+            </div>
+          </form>
+          <p class="form-error" id="announcementError" role="alert"></p>
+          <div id="teacherAnnouncementsBox" class="mini-list"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><h2>📈 Class analytics</h2></div>
+          <div id="analyticsBox"></div>
+        </article>
 
         <div class="grid-2">
           <article class="card">
@@ -428,6 +527,9 @@
             <label>Student email (optional)
               <input id="rosterEmail" type="email" maxlength="190" placeholder="student@college.edu" />
             </label>
+            <label>Class (optional)
+              <select id="rosterClassSelect"><option value="">No class</option></select>
+            </label>
             <div class="portal-form-actions">
               <button class="btn btn-primary" id="saveRosterBtn" type="submit">Add student</button>
               <button class="btn btn-ghost" id="cancelRosterEdit" type="button" hidden>Cancel edit</button>
@@ -454,6 +556,16 @@
           </form>
           <div class="card-head" style="margin-top:1.2rem"><h2>Attendance % per student</h2></div>
           <div class="table-wrap"><table class="portal-table" id="attendanceSummaryTable"></table></div>
+          <div class="card-head" style="margin-top:1.2rem"><h2>🗓️ Monthly attendance report</h2></div>
+          <div class="portal-form">
+            <label>Month
+              <input id="monthlyMonth" type="month" />
+            </label>
+            <div class="portal-form-actions">
+              <button class="btn btn-ghost" id="monthlyReportBtn" type="button">Show report</button>
+            </div>
+          </div>
+          <div class="table-wrap"><table class="portal-table" id="monthlyTable"></table></div>
         </article>
 
         <article class="card">
@@ -471,6 +583,9 @@
             </label>
             <label>Max marks *
               <input id="assignmentMax" type="number" min="1" step="0.5" value="10" required />
+            </label>
+            <label>Class (optional)
+              <select id="assignmentClass"><option value="">Whole class list</option></select>
             </label>
             <div class="portal-form-actions">
               <button class="btn btn-primary" id="saveAssignmentBtn" type="submit">Add assignment</button>
@@ -492,7 +607,13 @@
         </article>
 
         <article class="card">
-          <div class="card-head"><h2>📊 Enter student marks</h2></div>
+          <div class="card-head"><h2>📊 Enter student marks</h2>
+            <div class="portal-form-actions">
+              <button class="btn btn-primary" id="publishAllBtn" type="button">Publish all</button>
+              <button class="btn btn-ghost" id="unpublishAllBtn" type="button">Unpublish all</button>
+            </div>
+          </div>
+          <p class="muted">New marks are hidden from students until you publish them.</p>
           <form id="teacherMarkForm" class="portal-form">
             <input type="hidden" id="teacherMarkId" />
             <label>Student *
@@ -525,7 +646,37 @@
           <div class="table-wrap"><table class="portal-table" id="teacherMarksTable"></table></div>
         </article>
       </section>
+      <!-- ===== ADMIN VIEW ===== -->
+      <section class="view" id="view-admin" aria-label="Admin">
+        <article class="card">
+          <div class="card-head"><h2>🛡️ Teacher verification</h2></div>
+          <p class="muted">Approve teacher accounts. Unverified teachers see a "pending verification" badge.</p>
+          <div id="adminTeachersBox" class="mini-list"></div>
+        </article>
+      </section>
     </main>
+  </div>
+
+  <!-- ============ MOBILE BOTTOM NAV ============ -->
+  <nav class="bottom-nav" id="bottomNav" aria-label="Mobile navigation" hidden>
+    <button type="button" data-bottom-view="dashboard"><span aria-hidden="true">▦</span>Home</button>
+    <button type="button" data-bottom-view="tasks"><span aria-hidden="true">☰</span>Tasks</button>
+    <button type="button" data-bottom-view="student" id="bottomStudent" hidden><span aria-hidden="true">🎓</span>Student</button>
+    <button type="button" data-bottom-view="teacher" id="bottomTeacher" hidden><span aria-hidden="true">👩‍🏫</span>Teacher</button>
+    <button type="button" data-bottom-view="admin" id="bottomAdmin" hidden><span aria-hidden="true">🛡️</span>Admin</button>
+    <button type="button" data-bottom-view="ai"><span aria-hidden="true">🤖</span>AI</button>
+    <button type="button" id="bottomMoreBtn"><span aria-hidden="true">•••</span>More</button>
+  </nav>
+  <div class="more-sheet-backdrop" id="moreBackdrop" hidden>
+    <div class="more-sheet" role="dialog" aria-label="More options">
+      <button type="button" data-more-view="calendar">▤ Calendar</button>
+      <button type="button" data-more-view="progress">◔ Progress</button>
+      <button type="button" id="moreSubjectsBtn">📚 Subjects</button>
+      <button type="button" id="moreThemeBtn">🌙 Dark / light mode</button>
+      <button type="button" id="moreExportBtn">⬇ Export tasks</button>
+      <button type="button" id="moreLogoutBtn">⏻ Log out</button>
+      <button type="button" id="moreCloseBtn">Close</button>
+    </div>
   </div>
 
   <!-- ============ TASK MODAL ============ -->

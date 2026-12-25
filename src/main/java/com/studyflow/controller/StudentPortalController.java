@@ -84,4 +84,42 @@ public class StudentPortalController {
     public List<Dtos.MyAssignmentDto> assignments() {
         return portal.myAssignments(JwtAuthFilter.currentStudentId());
     }
+
+    @GetMapping("/classes")
+    public List<Dtos.ClassDto> classes() {
+        return portal.myClasses(JwtAuthFilter.currentStudentId());
+    }
+
+    @PostMapping("/classes/join")
+    public Dtos.ClassDto joinClass(@Valid @RequestBody Dtos.JoinClassRequest request) {
+        return portal.joinClass(JwtAuthFilter.currentStudentId(), request);
+    }
+
+    @GetMapping("/announcements")
+    public List<Dtos.AnnouncementDto> announcements() {
+        return portal.myAnnouncements(JwtAuthFilter.currentStudentId());
+    }
+
+    @PostMapping(value = "/assignments/{id}/submit", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Dtos.MyAssignmentDto submitAssignment(@PathVariable Long id,
+                                                 @RequestParam(required = false) String text,
+                                                 @RequestParam(required = false) MultipartFile file) {
+        return portal.submitAssignment(JwtAuthFilter.currentStudentId(), id, text, file);
+    }
+
+    @GetMapping("/grading-config")
+    public Dtos.GradingConfigDto gradingConfig() {
+        return portal.gradingConfig(JwtAuthFilter.currentStudentId());
+    }
+
+    @PutMapping("/grading-config")
+    public Dtos.GradingConfigDto saveGradingConfig(@Valid @RequestBody Dtos.GradingConfigDto request) {
+        return portal.saveGradingConfig(JwtAuthFilter.currentStudentId(), request);
+    }
+
+    @GetMapping("/attendance/monthly")
+    public Dtos.MyMonthlyAttendanceDto monthlyAttendance(
+            @RequestParam(required = false) String month) {
+        return portal.myMonthlyAttendance(JwtAuthFilter.currentStudentId(), month);
+    }
 }
