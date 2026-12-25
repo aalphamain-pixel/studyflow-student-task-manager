@@ -348,10 +348,14 @@ public final class Dtos {
                            String fileName, String contentType, long sizeBytes,
                            String uploadedByName, Long uploadedById, boolean verified, String status,
                            long downloadCount, long viewCount, Instant createdAt,
-                           String extractionStatus, Integer pageEstimate) {
+                           String extractionStatus, Integer pageEstimate,
+                           boolean bookmarked, Instant lastViewedAt) {
     }
 
     /** Extracted text + split questions for the AI PDF Reader. */
+    public record BookmarkToggleDto(Long paperId, boolean bookmarked) {
+    }
+
     public record PaperTextDto(Long paperId, String title, String subject, int year,
                                String extractionStatus, String extractionMessage,
                                Integer pageEstimate, String extractedText,
@@ -430,5 +434,59 @@ public final class Dtos {
     }
 
     public record AiExamPrepResponse(String text, boolean aiPowered) {
+    }
+
+    /* ---------------- AI Question Paper Generator (Section 1) ---------------- */
+
+    public record GeneratePaperRequest(
+            @Size(max = 20) String level,
+            @NotBlank(message = "Please enter the subject") @Size(max = 100) String subject,
+            @Size(max = 500) String topic,
+            Integer semester, Integer classLevel,
+            @Size(max = 20) String difficulty,
+            Integer count,
+            Integer marksPerQuestion,
+            Integer totalMarks,
+            @Size(max = 20) String type,
+            @Size(max = 20) String length) {
+    }
+
+    public record GeneratedQuestion(String text, List<String> options, int marks,
+                                    String type, String difficulty, String topic,
+                                    String answer, String explanation, String source) {
+    }
+
+    public record GeneratedPaperDto(Long id, String title, String subject, String level,
+                                    String difficulty, String length, int totalMarks,
+                                    List<GeneratedQuestion> questions, boolean aiPowered,
+                                    String sourceNote, List<RepeatedTopicDto> repeatedTopics,
+                                    int papersAnalyzed, Instant createdAt) {
+    }
+
+    public record ReducePaperRequest(
+            @Size(max = 100) String subject,
+            List<GeneratedQuestion> questions,
+            Integer keepCount) {
+    }
+
+    public record SaveGeneratedPaperRequest(
+            @Size(max = 200) String title,
+            @NotBlank(message = "Please enter the subject") @Size(max = 100) String subject,
+            @Size(max = 20) String level,
+            @Size(max = 20) String difficulty,
+            @Size(max = 20) String length,
+            @Size(max = 4000) String configJson,
+            List<GeneratedQuestion> questions) {
+    }
+
+    public record SavedPaperDto(Long id, String title, String subject,
+                                int questionCount, int totalMarks, Instant createdAt) {
+    }
+
+    public record PaperPdfRequest(
+            @Size(max = 200) String title,
+            @Size(max = 100) String subject,
+            List<GeneratedQuestion> questions,
+            Boolean includeAnswers) {
     }
 }

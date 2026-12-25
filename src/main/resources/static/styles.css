@@ -665,3 +665,20 @@ body.dark .card, body.dark .auth-card { background: var(--surface); }
   .auth-card { padding: 1.4rem 1.1rem; }
   .qb-tab { flex: 1 1 42%; }
 }
+
+/* AI Question Paper Generator */
+.gen-actions { align-items: center; flex-wrap: wrap; }
+.gen-question { border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin: 10px 0; background: var(--surface); }
+.gen-q-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.gen-q-tools { margin-left: auto; display: inline-flex; gap: 6px; }
+.gen-q-text { width: 100%; box-sizing: border-box; font: inherit; }
+.gen-options { margin: 8px 0 0 20px; }
+.gen-answers { margin-top: 16px; }
+@media (max-width: 640px) { .gen-q-tools { margin-left: 0; } }
+@media print {
+  body * { visibility: hidden; }
+  #genPaperCard, #genPaperCard * { visibility: visible; }
+  #genPaperCard { position: absolute; inset: 0; border: none; }
+  .gen-actions, .gen-q-tools { display: none !important; }
+  .gen-q-text { border: none; resize: none; }
+}

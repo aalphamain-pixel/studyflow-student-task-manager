@@ -96,7 +96,10 @@ public final class PdfTextExtractor {
         }
         return new Result(text, FAILED,
                 "No readable text found. This looks like a scanned/image PDF or a corrupted file. "
-                        + "OCR is not available, so please upload a text-based PDF if possible.", pages);
+                        + "OCR is not available in StudyFlow yet (no OCR service), so AI cannot read it. "
+                        + "Guidance: upload a text-based PDF (typed/exported, not a scan/photo), "
+                        + "or type the questions manually in Practice Questions. The paper itself "
+                        + "is still saved and downloadable.", pages);
     }
 
     private static int countPages(String raw) {

@@ -313,3 +313,24 @@ building real applications.
 ## License
 
 [MIT](LICENSE)
+
+### AI Question Paper Generator (Section 1, local — not yet deployed)
+Question Bank → **Paper Generator** tab: school/college, subject, topic, semester/class,
+difficulty, 5/10/15/20/custom count, marks per question or total, MCQ/2/5/10/13/15/mixed,
+short/medium/full length. Uses Gemini AI when configured; otherwise an honest fallback from
+real Question Bank + extracted previous-year questions (labelled by source). Repeated-topic
+analysis uses only papers actually stored in the database, with real years — never invented.
+Edit/reorder/delete questions, show/hide answer key, reduce to most important questions,
+print, download a server-generated PDF, and save papers per user (`generated_papers` table).
+
+### Question Bank bookmarks & recently viewed (Section 2, local — not yet deployed)
+Paper cards have a **Bookmark** toggle (own-only, `paper_bookmarks` table), a
+"Bookmarked only" filter, and **My bookmarks** / **Recently viewed** sections in the
+Papers tab. Recently viewed (`paper_view_history`) updates on view, download and
+AI Read text-open, newest first, capped at 20 per user. Paper cards also have a
+direct **Generate practice** button (opens AI Read and generates from the paper).
+Repeated topics in paper analysis show the actual years each topic appeared in
+stored papers. **OCR is not available** (no OCR service / tesseract in the runtime):
+scanned/image PDFs keep the honest `FAILED_SCANNED_OR_CORRUPT` status with guidance
+to upload a text-based PDF or type questions manually; the paper itself stays saved
+and downloadable. Teacher verification and student-upload admin moderation unchanged.

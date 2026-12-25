@@ -2172,6 +2172,8 @@ function qbPaperCard(p, mine) {
       <button type="button" data-qb-view="${p.id}"> View</button>
       <button type="button" data-qb-download="${p.id}">⬇ Download</button>
       <button type="button" data-qb-read="${p.id}"> AI Read</button>
+      <button type="button" data-qb-generate="${p.id}"> Generate practice</button>
+      <button type="button" data-qb-bookmark="${p.id}" aria-pressed="${!!p.bookmarked}" aria-label="${p.bookmarked ? 'Remove bookmark' : 'Bookmark this paper'}"><svg class="icon" viewBox="0 0 24 24" fill="${p.bookmarked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg> ${p.bookmarked ? 'Bookmarked' : 'Bookmark'}</button>
       ${mine ? `<button type="button" class="qb-del" data-qb-delete-paper="${p.id}">Delete</button>` : ''}
     </div>
   </article>`;
@@ -2222,10 +2224,21 @@ async function loadQbPapers() {
   if ($('qbSem').value) params.set('semester', $('qbSem').value);
   if ($('qbExamType').value) params.set('examType', $('qbExamType').value);
   if ($('qbYear').value) params.set('year', $('qbYear').value);
+  if ($('qbBookmarkedOnly').value) params.set('bookmarkedOnly', $('qbBookmarkedOnly').value);
   const papers = await api(`/api/question-bank/papers?${params}`);
   $('qbPapers').innerHTML = papers.length
     ? papers.map((p) => qbPaperCard(p, false)).join('')
     : '<p class="muted">No papers found yet. Upload the first one below!</p>';
+  await loadQbRecentBookmarks();
+}
+
+async function loadQbRecentBookmarks() {
+  const [recent, bookmarks] = await Promise.all([
+    api('/api/question-bank/papers/recent'), api('/api/question-bank/papers/bookmarks')]);
+  $('qbRecentCard').hidden = !recent.length;
+  $('qbRecent').innerHTML = recent.map((p) => qbPaperCard(p, false)).join('');
+  $('qbBookmarksCard').hidden = !bookmarks.length;
+  $('qbBookmarks').innerHTML = bookmarks.map((p) => qbPaperCard(p, false)).join('');
 }
 
 async function loadQbQuestions() {
@@ -2279,13 +2292,14 @@ async function loadQuestionBank() {
   if (qb.tab === 'mine') await loadQbMine();
   if (qb.tab === 'quiz') await loadQbHistory();
   if (qb.tab === 'admin' && role === 'ADMIN') await loadQbAdmin();
+  if (qb.tab === 'generator') await loadGenSaved();
 }
 
 function qbShowTab(tab) {
   qb.tab = tab;
   document.querySelectorAll('[data-qb-tab]').forEach((b) =>
     b.classList.toggle('active', b.dataset.qbTab === tab));
-  ['papers', 'questions', 'quiz', 'ai', 'mine', 'admin'].forEach((name) => {
+  ['papers', 'questions', 'quiz', 'ai', 'generator', 'mine', 'admin'].forEach((name) => {
     $(`qb-pane-${name}`).hidden = name !== tab;
   });
   loadQuestionBank().catch((e) => toast(e.message));
@@ -2333,6 +2347,11 @@ async function qbOpenReader(id) {
     + (data.pageEstimate ? ` · ~${data.pageEstimate} page(s)` : '')
     + ` · ${qbReader.questions.length} question(s) detected`;
   $('qbReaderText').textContent = data.extractedText || '(no text extracted)';
+  if (data.extractionStatus === 'FAILED_SCANNED_OR_CORRUPT') {
+    $('qbReaderStatus').textContent += ' This paper is still saved and downloadable. '
+      + 'For AI reading, upload a text-based PDF (typed/exported, not a scan/photo) '
+      + 'or type the questions manually in Practice Questions.';
+  }
   $('qbReaderOutput').hidden = true;
   $('qbReaderQuestions').innerHTML = qbReader.questions.length
     ? qbReader.questions.map((q, i) => `<article class="qb-question">
@@ -2351,6 +2370,182 @@ async function qbReaderAi(button, call) {
     $('qbReaderOutput').hidden = false;
     $('qbReaderOutput').innerHTML = aiTextHtml(data.text || data.summary || '');
     $('qbReaderOutput').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+}
+
+
+/* ---- AI Question Paper Generator (Section 1) ---- */
+const gen = { paper: null, showAnswers: false };
+
+function genRender() {
+  const paper = gen.paper;
+  $('genPaperCard').hidden = !paper;
+  if (!paper) return;
+  $('genPaperTitle').textContent = paper.title;
+  const total = paper.questions.reduce((sum, q) => sum + (q.marks || 0), 0);
+  $('genPaperMeta').textContent = `${paper.questions.length} questions · ${total} marks`;
+  $('genQuestions').innerHTML = paper.questions.map((q, i) => `
+    <article class="gen-question">
+      <div class="gen-q-head">
+        <strong>Q${i + 1}</strong>
+        <span class="badge">${escapeHtml(q.type || '')} · ${q.marks} marks · ${escapeHtml(q.difficulty || '')}</span>
+        <span class="muted">${escapeHtml(q.source || '')}</span>
+        <span class="gen-q-tools">
+          <button class="small-btn" type="button" data-gen-up="${i}" aria-label="Move question ${i + 1} up">↑</button>
+          <button class="small-btn" type="button" data-gen-down="${i}" aria-label="Move question ${i + 1} down">↓</button>
+          <button class="small-btn" type="button" data-gen-delete="${i}" aria-label="Delete question ${i + 1}">Delete</button>
+        </span>
+      </div>
+      <textarea class="gen-q-text" data-gen-text="${i}" rows="2" aria-label="Question ${i + 1} text">${escapeHtml(q.text)}</textarea>
+      ${(q.options && q.options.length) ? `<ol class="gen-options" type="A">${q.options.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}</ol>` : ''}
+    </article>`).join('');
+  $('genAnswers').hidden = !gen.showAnswers;
+  $('genToggleAnswers').textContent = gen.showAnswers ? 'Hide answers' : 'Show answers';
+  $('genToggleAnswers').setAttribute('aria-pressed', String(gen.showAnswers));
+  $('genAnswers').innerHTML = '<h3>Answer key &amp; explanations</h3>' + paper.questions.map((q, i) => `
+    <article class="gen-question"><strong>Q${i + 1} answer:</strong> ${escapeHtml(q.answer || 'Not provided')}
+    ${q.explanation ? `<p class="muted">${escapeHtml(q.explanation)}</p>` : ''}</article>`).join('');
+}
+
+function genSyncEdits() {
+  if (!gen.paper) return;
+  document.querySelectorAll('[data-gen-text]').forEach((el) => {
+    gen.paper.questions[Number(el.dataset.genText)].text = el.value;
+  });
+}
+
+function genShowResult(data) {
+  gen.paper = data;
+  gen.showAnswers = false;
+  showAiBadge('genAiBadge', data.aiPowered);
+  $('genSourceNote').hidden = !data.sourceNote;
+  $('genSourceNote').textContent = data.sourceNote || '';
+  $('genRepeated').innerHTML = (data.repeatedTopics && data.repeatedTopics.length)
+    ? '<p><strong>Repeated topics in stored previous-year papers:</strong> '
+      + data.repeatedTopics.map((r) => `${escapeHtml(r.topic)} (${r.years.join(', ')})`).join(' · ') + '</p>'
+    : '';
+  genRender();
+  $('genPaperCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function loadGenSaved() {
+  const saved = await api('/api/question-bank/generator/saved');
+  $('genSaved').innerHTML = saved.length ? saved.map((p) => `
+    <div class="mini-row"><span><strong>${escapeHtml(p.title)}</strong>
+      <span class="muted">${escapeHtml(p.subject)} · ${p.questionCount} questions · ${p.totalMarks} marks</span></span>
+      <span><button class="small-btn" type="button" data-gen-open="${p.id}">Open</button>
+      <button class="small-btn" type="button" data-gen-remove="${p.id}">Delete</button></span></div>`).join('')
+    : '<p class="muted">No saved papers yet. Generate one above and tap Save paper.</p>';
+}
+
+function bindGenerator() {
+  $('genLevel').addEventListener('change', () => {
+    const school = $('genLevel').value === 'SCHOOL';
+    $('genClassWrap').hidden = !school;
+    $('genSemWrap').hidden = school;
+  });
+  $('genCountSel').addEventListener('change', () => {
+    $('genCustomWrap').hidden = $('genCountSel').value !== 'custom';
+  });
+  $('genGenerate').addEventListener('click', async () => {
+    const subject = $('genSubject').value.trim();
+    if (!subject) { toast('Please enter the subject first.'); return; }
+    const count = $('genCountSel').value === 'custom'
+      ? Number($('genCountCustom').value) : Number($('genCountSel').value);
+    await withAiLoading($('genGenerate'), 'Generating…', async () => {
+      const data = await api('/api/question-bank/generator/generate', {
+        method: 'POST',
+        body: JSON.stringify({
+          level: $('genLevel').value, subject,
+          topic: $('genTopic').value.trim() || null,
+          semester: $('genSem').value ? Number($('genSem').value) : null,
+          classLevel: $('genClass').value ? Number($('genClass').value) : null,
+          difficulty: $('genDifficulty').value, count,
+          marksPerQuestion: $('genMarksEach').value ? Number($('genMarksEach').value) : null,
+          totalMarks: $('genTotalMarks').value ? Number($('genTotalMarks').value) : null,
+          type: $('genType').value, length: $('genLength').value
+        })
+      });
+      genShowResult(data);
+      toast('Question paper generated');
+    }).catch((e) => toast(e.message));
+  });
+  $('genReduce').addEventListener('click', async () => {
+    if (!gen.paper) return;
+    genSyncEdits();
+    try {
+      const data = await api('/api/question-bank/generator/reduce', {
+        method: 'POST',
+        body: JSON.stringify({ subject: gen.paper.subject, questions: gen.paper.questions,
+          keepCount: Number($('genKeepCount').value) })
+      });
+      genShowResult({ ...gen.paper, ...data, title: gen.paper.title + ' (most important)' });
+      toast('Paper reduced to most important questions');
+    } catch (e) { toast(e.message); }
+  });
+  $('genToggleAnswers').addEventListener('click', () => {
+    genSyncEdits(); gen.showAnswers = !gen.showAnswers; genRender();
+  });
+  $('genSave').addEventListener('click', async () => {
+    if (!gen.paper) return;
+    genSyncEdits();
+    try {
+      await api('/api/question-bank/generator/save', {
+        method: 'POST',
+        body: JSON.stringify({ title: gen.paper.title, subject: gen.paper.subject,
+          level: gen.paper.level, difficulty: gen.paper.difficulty, length: gen.paper.length,
+          questions: gen.paper.questions })
+      });
+      toast('Paper saved to My saved papers');
+      await loadGenSaved();
+    } catch (e) { toast(e.message); }
+  });
+  $('genPrint').addEventListener('click', () => { genSyncEdits(); genRender(); window.print(); });
+  $('genPdf').addEventListener('click', async () => {
+    if (!gen.paper) return;
+    genSyncEdits();
+    try {
+      const res = await fetch('/api/question-bank/generator/pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json',
+          ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}) },
+        body: JSON.stringify({ title: gen.paper.title, subject: gen.paper.subject,
+          questions: gen.paper.questions, includeAnswers: gen.showAnswers })
+      });
+      if (!res.ok) throw new Error('PDF download failed.');
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'studyflow-question-paper.pdf';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) { toast(e.message); }
+  });
+  $('genQuestions').addEventListener('click', (event) => {
+    if (!gen.paper) return;
+    genSyncEdits();
+    const up = event.target.closest('[data-gen-up]');
+    const down = event.target.closest('[data-gen-down]');
+    const del = event.target.closest('[data-gen-delete]');
+    const qs = gen.paper.questions;
+    if (up && Number(up.dataset.genUp) > 0) {
+      const i = Number(up.dataset.genUp); [qs[i - 1], qs[i]] = [qs[i], qs[i - 1]]; genRender();
+    } else if (down && Number(down.dataset.genDown) < qs.length - 1) {
+      const i = Number(down.dataset.genDown); [qs[i + 1], qs[i]] = [qs[i], qs[i + 1]]; genRender();
+    } else if (del) {
+      qs.splice(Number(del.dataset.genDelete), 1); genRender();
+    }
+  });
+  $('genSaved').addEventListener('click', async (event) => {
+    const open = event.target.closest('[data-gen-open]');
+    const remove = event.target.closest('[data-gen-remove]');
+    try {
+      if (open) genShowResult(await api(`/api/question-bank/generator/saved/${open.dataset.genOpen}`));
+      if (remove) {
+        await api(`/api/question-bank/generator/saved/${remove.dataset.genRemove}`, { method: 'DELETE' });
+        toast('Saved paper deleted'); await loadGenSaved();
+      }
+    } catch (e) { toast(e.message); }
   });
 }
 
@@ -2543,6 +2738,22 @@ function bindQuestionBank() {
         })
       })).catch((err) => toast(err.message));
     }
+    const bookmark = event.target.closest('[data-qb-bookmark]');
+    if (bookmark) {
+      try {
+        const r = await api(`/api/question-bank/papers/${bookmark.dataset.qbBookmark}/bookmark`, { method: 'POST' });
+        toast(r.bookmarked ? 'Bookmarked' : 'Bookmark removed');
+        await loadQuestionBank();
+      } catch (error) { toast(error.message); }
+    }
+    const generate = event.target.closest('[data-qb-generate]');
+    if (generate) {
+      qbShowTab('papers');
+      try {
+        await qbOpenReader(generate.dataset.qbGenerate);
+        $('qbReaderGenerate').click();
+      } catch (error) { toast(error.message); }
+    }
     const view = event.target.closest('[data-qb-view]');
     if (view) qbOpenFile(view.dataset.qbView, false);
     const download = event.target.closest('[data-qb-download]');
@@ -2598,6 +2809,7 @@ async function start() {
   }
   bindEvents();
   bindQuestionBank();
+  bindGenerator();
   applyTheme(localStorage.getItem(THEME_KEY) || 'light');
   setAuthMode('login');
   if (!state.token) {

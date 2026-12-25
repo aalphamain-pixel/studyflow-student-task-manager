@@ -2,6 +2,7 @@ package com.studyflow.controller;
 
 import com.studyflow.dto.Dtos;
 import com.studyflow.security.JwtAuthFilter;
+import com.studyflow.service.PaperGeneratorService;
 import com.studyflow.service.QuestionBankService;
 import jakarta.validation.Valid;
 import org.springframework.http.*;
@@ -17,9 +18,11 @@ import java.util.Map;
 public class QuestionBankController {
 
     private final QuestionBankService bank;
+    private final PaperGeneratorService generator;
 
-    public QuestionBankController(QuestionBankService bank) {
+    public QuestionBankController(QuestionBankService bank, PaperGeneratorService generator) {
         this.bank = bank;
+        this.generator = generator;
     }
 
     private Long me() {
@@ -36,9 +39,10 @@ public class QuestionBankController {
                                       @RequestParam(required = false) String examType,
                                       @RequestParam(required = false) Integer year,
                                       @RequestParam(required = false) String subject,
-                                      @RequestParam(required = false) String sort) {
+                                      @RequestParam(required = false) String sort,
+                                      @RequestParam(required = false) Boolean bookmarkedOnly) {
         return bank.searchPapers(me(), q, level, classLevel, department, semester,
-                examType, year, subject, sort);
+                examType, year, subject, sort, bookmarkedOnly);
     }
 
     @PostMapping(value = "/papers", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -58,6 +62,22 @@ public class QuestionBankController {
         return ResponseEntity.status(HttpStatus.CREATED).body(bank.uploadPaper(me(), file, title,
                 academicLevel, institution, department, classLevel, course, semester,
                 subject, subjectCode, examType, year));
+    }
+
+    /* Bookmarks & recently viewed (Section 2) — own-only */
+    @PostMapping("/papers/{id}/bookmark")
+    public Dtos.BookmarkToggleDto toggleBookmark(@PathVariable Long id) {
+        return bank.toggleBookmark(me(), id);
+    }
+
+    @GetMapping("/papers/bookmarks")
+    public List<Dtos.PaperDto> myBookmarks() {
+        return bank.myBookmarks(me());
+    }
+
+    @GetMapping("/papers/recent")
+    public List<Dtos.PaperDto> recentlyViewed() {
+        return bank.recentlyViewed(me());
     }
 
     @GetMapping("/papers/mine")
@@ -207,5 +227,49 @@ public class QuestionBankController {
     @PostMapping("/ai/mock-test")
     public Dtos.AiExamPrepResponse aiMock(@Valid @RequestBody Dtos.AiExamPrepRequest request) {
         return bank.aiMockTest(me(), request);
+    }
+
+    /* AI Question Paper Generator (Section 1) */
+    @PostMapping("/generator/generate")
+    public Dtos.GeneratedPaperDto generatePaper(@Valid @RequestBody Dtos.GeneratePaperRequest request) {
+        return generator.generate(me(), request);
+    }
+
+    @PostMapping("/generator/reduce")
+    public Dtos.GeneratedPaperDto reducePaper(@RequestBody Dtos.ReducePaperRequest request) {
+        return generator.reduce(me(), request);
+    }
+
+    @PostMapping("/generator/save")
+    public ResponseEntity<Dtos.GeneratedPaperDto> saveGenerated(
+            @Valid @RequestBody Dtos.SaveGeneratedPaperRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(generator.save(me(), request));
+    }
+
+    @GetMapping("/generator/saved")
+    public List<Dtos.SavedPaperDto> savedPapers() {
+        return generator.listSaved(me());
+    }
+
+    @GetMapping("/generator/saved/{id}")
+    public Dtos.GeneratedPaperDto savedPaper(@PathVariable Long id) {
+        return generator.getSaved(me(), id);
+    }
+
+    @DeleteMapping("/generator/saved/{id}")
+    public ResponseEntity<Void> deleteSavedPaper(@PathVariable Long id) {
+        generator.deleteSaved(me(), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/generator/pdf")
+    public ResponseEntity<byte[]> generatedPdf(@RequestBody Dtos.PaperPdfRequest request) {
+        byte[] pdf = generator.pdf(request.title(), request.subject(), request.questions(),
+                Boolean.TRUE.equals(request.includeAnswers()));
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"studyflow-question-paper.pdf\"")
+                .body(pdf);
     }
 }

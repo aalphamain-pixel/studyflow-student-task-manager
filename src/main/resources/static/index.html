@@ -657,6 +657,7 @@
             <button type="button" class="qb-tab" data-qb-tab="questions">Practice</button>
             <button type="button" class="qb-tab" data-qb-tab="quiz">⏱️ Mock Test</button>
             <button type="button" class="qb-tab" data-qb-tab="ai">AI Exam Prep</button>
+            <button type="button" class="qb-tab" data-qb-tab="generator"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> Paper Generator</button>
             <button type="button" class="qb-tab" data-qb-tab="mine">My Uploads</button>
             <button type="button" class="qb-tab" id="qbAdminTab" data-qb-tab="admin" hidden>Moderation</button>
           </div>
@@ -672,6 +673,7 @@
             </div>
             <div class="form-grid">
               <label>Search<input id="qbSearch" type="search" placeholder="Subject, code, institution…" /></label>
+              <label>Show<select id="qbBookmarkedOnly"><option value="">All papers</option><option value="true">Bookmarked only</option></select></label>
               <label>Sort<select id="qbSort"><option value="recent">Recently uploaded</option><option value="popular">Most popular</option></select></label>
               <label data-qb-school>Class<select id="qbClass"><option value="">All classes</option></select></label>
               <label data-qb-college>Department<input id="qbDept" type="text" placeholder="e.g. CSE" /></label>
@@ -681,6 +683,8 @@
             </div>
             <div class="portal-form-actions"><button class="btn btn-primary" id="qbSearchBtn" type="button">Search papers</button></div>
           </article>
+          <article class="card" id="qbRecentCard" hidden><div class="card-head"><h2>Recently viewed</h2></div><div id="qbRecent" class="qb-grid"></div></article>
+          <article class="card" id="qbBookmarksCard" hidden><div class="card-head"><h2>My bookmarks</h2></div><div id="qbBookmarks" class="qb-grid"></div></article>
           <div id="qbPapers" class="qb-grid"></div>
           <article class="card qb-reader" id="qbReader" hidden>
             <div class="card-head"><h2 id="qbReaderTitle">AI PDF Reader</h2>
@@ -723,7 +727,7 @@
                 <label data-qb-up-college>Semester<input id="qbUpSem" type="number" min="1" max="12" /></label>
                 <label>Exam type<select id="qbUpExamType"><option value="UNIVERSITY">University</option><option value="INTERNAL">Internal</option><option value="TERM">Term</option><option value="MIDTERM">Midterm</option><option value="ANNUAL">Annual</option><option value="MODEL">Model</option><option value="OTHER">Other</option></select></label>
                 <label>Year *<input id="qbUpYear" type="number" min="1990" max="2100" required /></label>
-                <label>PDF / image (max 5 MB) *<input id="qbUpFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required /></label>
+                <label>PDF / image (max 5 MB) * — text PDF works best for AI Read; scanned/photo papers cannot be read (no OCR)<input id="qbUpFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required /></label>
               </div>
               <p class="form-error" id="qbUploadError" role="alert"></p>
               <div class="portal-form-actions"><button class="btn btn-primary" type="submit">Upload paper</button></div>
@@ -787,7 +791,7 @@
         <div class="qb-pane" id="qb-pane-ai" hidden>
           <article class="card ai-card">
             <div class="card-head"><h2>AI Exam Preparation</h2><span class="badge" id="qbAiBadge" hidden>AI</span></div>
-            <p class="muted">AI reads uploaded PDF papers (tap AI Read on any paper), uses real question-bank data, and explains questions in simple English. Scanned/image PDFs cannot be read yet (no OCR). More doubt help in the <button class="link-btn" type="button" data-goto="ai">AI Assistant</button>.</p>
+            <p class="muted">AI reads uploaded PDF papers (tap AI Read on any paper), uses real question-bank data, and explains questions in simple English. Scanned/image PDFs cannot be read yet — OCR is not available in StudyFlow (no OCR service), so upload a text-based PDF (typed/exported, not a scan/photo) for AI reading, or type questions manually in Practice Questions. More doubt help in the <button class="link-btn" type="button" data-goto="ai">AI Assistant</button>.</p>
             <div class="form-grid">
               <label>Subject *<input id="qbAiSubject" type="text" maxlength="100" placeholder="e.g. DBMS" /></label>
               <label>Topic<input id="qbAiTopic" type="text" maxlength="500" placeholder="e.g. Normalization" /></label>
@@ -803,6 +807,51 @@
               <button class="btn btn-ghost" id="qbAiWeak" type="button">My weak topics &amp; revision plan</button>
             </div>
             <div id="qbAiOutput" class="ai-output" hidden></div>
+          </article>
+        </div>
+
+
+        <!-- AI Question Paper Generator -->
+        <div class="qb-pane" id="qb-pane-generator" hidden>
+          <article class="card ai-card">
+            <div class="card-head"><h2>AI Question Paper Generator</h2><span class="badge" id="genAiBadge" hidden>AI</span></div>
+            <p class="muted">Generate a school or college question paper. Repeated-question analysis uses only previous-year papers actually stored in StudyFlow — never invented statistics.</p>
+            <div class="form-grid">
+              <label>Level<select id="genLevel"><option value="COLLEGE">College</option><option value="SCHOOL">School</option></select></label>
+              <label>Subject *<input id="genSubject" type="text" maxlength="100" placeholder="e.g. DBMS" /></label>
+              <label>Topic<input id="genTopic" type="text" maxlength="500" placeholder="e.g. Normalization" /></label>
+              <label id="genSemWrap">Semester<input id="genSem" type="number" min="1" max="12" /></label>
+              <label id="genClassWrap" hidden>Class (6-12)<input id="genClass" type="number" min="6" max="12" /></label>
+              <label>Difficulty<select id="genDifficulty"><option value="EASY">Easy</option><option value="MEDIUM" selected>Medium</option><option value="HARD">Hard</option><option value="MIXED">Mixed</option></select></label>
+              <label>Questions<select id="genCountSel"><option>5</option><option selected>10</option><option>15</option><option>20</option><option value="custom">Custom</option></select></label>
+              <label id="genCustomWrap" hidden>Custom count<input id="genCountCustom" type="number" min="1" max="50" value="10" /></label>
+              <label>Question type<select id="genType"><option value="MIXED">Mixed</option><option value="MCQ">MCQ</option><option value="2">2-mark</option><option value="5">5-mark</option><option value="10">10-mark</option><option value="13">13-mark</option><option value="15">15-mark</option></select></label>
+              <label>Paper length<select id="genLength"><option value="SHORT">Short</option><option value="MEDIUM" selected>Medium</option><option value="FULL">Full-length</option></select></label>
+              <label>Marks per question<input id="genMarksEach" type="number" min="1" max="100" placeholder="auto" /></label>
+              <label>Or total marks<input id="genTotalMarks" type="number" min="1" max="1000" placeholder="auto" /></label>
+            </div>
+            <div class="portal-form-actions">
+              <button class="btn btn-primary" id="genGenerate" type="button">Generate paper</button>
+            </div>
+            <p class="muted" id="genSourceNote" hidden></p>
+            <div id="genRepeated"></div>
+          </article>
+          <article class="card" id="genPaperCard" hidden>
+            <div class="card-head"><h2 id="genPaperTitle">Question Paper</h2><span class="badge" id="genPaperMeta"></span></div>
+            <div class="portal-form-actions gen-actions">
+              <label>Keep most important <input id="genKeepCount" type="number" min="1" max="50" value="5" style="width:5rem" /></label>
+              <button class="btn btn-ghost" id="genReduce" type="button">Reduce paper</button>
+              <button class="btn btn-ghost" id="genToggleAnswers" type="button" aria-pressed="false">Show answers</button>
+              <button class="btn btn-ghost" id="genSave" type="button">Save paper</button>
+              <button class="btn btn-ghost" id="genPrint" type="button">Print</button>
+              <button class="btn btn-primary" id="genPdf" type="button">Download PDF</button>
+            </div>
+            <div id="genQuestions" class="gen-paper"></div>
+            <div id="genAnswers" class="gen-answers" hidden></div>
+          </article>
+          <article class="card">
+            <div class="card-head"><h2>My saved papers</h2></div>
+            <div id="genSaved" class="mini-list"></div>
           </article>
         </div>
 

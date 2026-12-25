@@ -324,3 +324,33 @@ CREATE TABLE IF NOT EXISTS quiz_attempts (
   CONSTRAINT fk_quiz_user FOREIGN KEY (user_id) REFERENCES students(id),
   INDEX idx_quiz_user (user_id)
 );
+-- Section 1: AI Question Paper Generator saved papers (additive).
+CREATE TABLE IF NOT EXISTS generated_papers (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  owner_id BIGINT NOT NULL,
+  title VARCHAR(200) NOT NULL, subject VARCHAR(100) NOT NULL,
+  config_json LONGTEXT, content_json LONGTEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_genpapers_owner FOREIGN KEY (owner_id) REFERENCES students(id),
+  INDEX idx_genpapers_owner (owner_id)
+);
+
+-- Section 2: paper bookmarks + recently viewed (additive, own-only).
+CREATE TABLE IF NOT EXISTS paper_bookmarks (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL, paper_id BIGINT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_bookmark_user FOREIGN KEY (user_id) REFERENCES students(id),
+  CONSTRAINT fk_bookmark_paper FOREIGN KEY (paper_id) REFERENCES question_papers(id),
+  CONSTRAINT uq_bookmark_user_paper UNIQUE (user_id, paper_id),
+  INDEX idx_bookmark_user (user_id), INDEX idx_bookmark_paper (paper_id)
+);
+CREATE TABLE IF NOT EXISTS paper_view_history (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL, paper_id BIGINT NOT NULL,
+  last_viewed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_viewhist_user FOREIGN KEY (user_id) REFERENCES students(id),
+  CONSTRAINT fk_viewhist_paper FOREIGN KEY (paper_id) REFERENCES question_papers(id),
+  CONSTRAINT uq_viewhist_user_paper UNIQUE (user_id, paper_id),
+  INDEX idx_viewhist_user (user_id), INDEX idx_viewhist_paper (paper_id)
+);

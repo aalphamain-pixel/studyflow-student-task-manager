@@ -51,7 +51,9 @@ public class BackupService {
                          AssignmentSubmissionRepository submissions, SchoolClassRepository classes,
                          ClassMembershipRepository memberships, AnnouncementRepository announcements,
                          AppNotificationRepository notifications, GradingConfigRepository grading, QuestionPaperRepository papers,
-                         BankQuestionRepository bankQuestions, QuizAttemptRepository quizAttempts) {
+                         BankQuestionRepository bankQuestions, QuizAttemptRepository quizAttempts,
+                         GeneratedPaperRepository generatedPapers, PaperBookmarkRepository paperBookmarks,
+                         PaperViewHistoryRepository paperViewHistory) {
         this.auth = auth;
         this.json = json;
         this.backupLogs = backupLogs;
@@ -73,6 +75,9 @@ public class BackupService {
         tables.put("question_papers", papers);
         tables.put("bank_questions", bankQuestions);
         tables.put("quiz_attempts", quizAttempts);
+        tables.put("generated_papers", generatedPapers);
+        tables.put("paper_bookmarks", paperBookmarks);
+        tables.put("paper_view_history", paperViewHistory);
     }
 
     private Student requireAdmin(Long accountId) {

@@ -5,10 +5,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyflow.dto.Dtos;
 import com.studyflow.exception.ApiExceptions;
 import com.studyflow.model.BankQuestion;
+import com.studyflow.model.PaperBookmark;
+import com.studyflow.model.PaperViewHistory;
 import com.studyflow.model.QuestionPaper;
 import com.studyflow.model.QuizAttempt;
 import com.studyflow.model.Student;
 import com.studyflow.repository.BankQuestionRepository;
+import com.studyflow.repository.PaperBookmarkRepository;
+import com.studyflow.repository.PaperViewHistoryRepository;
 import com.studyflow.repository.QuestionPaperRepository;
 import com.studyflow.repository.QuizAttemptRepository;
 import org.springframework.stereotype.Service;
@@ -37,16 +41,21 @@ public class QuestionBankService {
     private final QuestionPaperRepository papers;
     private final BankQuestionRepository questions;
     private final QuizAttemptRepository attempts;
+    private final PaperBookmarkRepository bookmarks;
+    private final PaperViewHistoryRepository viewHistory;
     private final AuthService auth;
     private final AiService ai;
     private final ObjectMapper json;
 
     public QuestionBankService(QuestionPaperRepository papers, BankQuestionRepository questions,
-                               QuizAttemptRepository attempts, AuthService auth,
+                               QuizAttemptRepository attempts, PaperBookmarkRepository bookmarks,
+                               PaperViewHistoryRepository viewHistory, AuthService auth,
                                AiService ai, ObjectMapper json) {
         this.papers = papers;
         this.questions = questions;
         this.attempts = attempts;
+        this.bookmarks = bookmarks;
+        this.viewHistory = viewHistory;
         this.auth = auth;
         this.ai = ai;
         this.json = json;
@@ -108,7 +117,7 @@ public class QuestionBankService {
     @Transactional(readOnly = true)
     public List<Dtos.PaperDto> searchPapers(Long userId, String q, String level, Integer classLevel,
                                             String department, Integer semester, String examType,
-                                            Integer year, String subject, String sort) {
+                                            Integer year, String subject, String sort, Boolean bookmarkedOnly) {
         auth.requireStudent(userId);
         List<QuestionPaper> found = papers.search(QuestionPaper.Status.APPROVED,
                 blankToNull(q), level == null ? null : normLevel(level), classLevel,
@@ -117,13 +126,18 @@ public class QuestionBankService {
         Comparator<QuestionPaper> cmp = "popular".equalsIgnoreCase(sort)
                 ? Comparator.comparingLong((QuestionPaper p) -> p.getDownloadCount() + p.getViewCount()).reversed()
                 : Comparator.comparing(QuestionPaper::getCreatedAt).reversed();
-        return found.stream().sorted(cmp).limit(200).map(this::toDto).toList();
+        Set<Long> marked = bookmarkedIds(userId);
+        return found.stream()
+                .filter(paper -> !Boolean.TRUE.equals(bookmarkedOnly) || marked.contains(paper.getId()))
+                .sorted(cmp).limit(200).map(paper -> toDto(paper, marked, null)).toList();
     }
 
     @Transactional(readOnly = true)
     public List<Dtos.PaperDto> myPapers(Long userId) {
         auth.requireStudent(userId);
-        return papers.findByUploadedByIdOrderByCreatedAtDesc(userId).stream().map(this::toDto).toList();
+        Set<Long> marked = bookmarkedIds(userId);
+        return papers.findByUploadedByIdOrderByCreatedAtDesc(userId).stream()
+                .map(paper -> toDto(paper, marked, null)).toList();
     }
 
     public record PaperFile(byte[] data, String contentType, String fileName) {
@@ -141,6 +155,7 @@ public class QuestionBankService {
         if (download) p.setDownloadCount(p.getDownloadCount() + 1);
         else p.setViewCount(p.getViewCount() + 1);
         papers.save(p);
+        recordView(user, p);
         return new PaperFile(p.getData(), p.getContentType(), p.getFileName());
     }
 
@@ -152,7 +167,75 @@ public class QuestionBankService {
         if (!p.getUploadedBy().getId().equals(userId) && user.getRole() != Student.Role.ADMIN) {
             throw new ApiExceptions.Forbidden("Only the uploader or an admin can remove this paper.");
         }
+        bookmarks.deleteByPaperId(paperId);
+        viewHistory.deleteByPaperId(paperId);
         papers.delete(p);
+    }
+
+    /* ---------------- Bookmarks & recently viewed (Section 2) ---------------- */
+
+    private Set<Long> bookmarkedIds(Long userId) {
+        return bookmarks.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .map(b -> b.getPaper().getId()).collect(Collectors.toSet());
+    }
+
+    /** Toggle a bookmark on a paper the user can see. Own-only. */
+    @Transactional
+    public Dtos.BookmarkToggleDto toggleBookmark(Long userId, Long paperId) {
+        Student user = auth.requireStudent(userId);
+        QuestionPaper p = visiblePaper(userId, paperId);
+        Optional<PaperBookmark> existing = bookmarks.findByUserIdAndPaperId(userId, paperId);
+        if (existing.isPresent()) {
+            bookmarks.delete(existing.get());
+            return new Dtos.BookmarkToggleDto(paperId, false);
+        }
+        PaperBookmark b = new PaperBookmark();
+        b.setUser(user);
+        b.setPaper(p);
+        bookmarks.save(b);
+        return new Dtos.BookmarkToggleDto(paperId, true);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Dtos.PaperDto> myBookmarks(Long userId) {
+        Student user = auth.requireStudent(userId);
+        return bookmarks.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .map(PaperBookmark::getPaper)
+                .filter(paper -> canSee(user, paper))
+                .map(paper -> toDto(paper, Set.of(paper.getId()), null)).toList();
+    }
+
+    /** Record a view/download/text-open; keep only the 20 most recent per user. */
+    private void recordView(Student user, QuestionPaper p) {
+        PaperViewHistory h = viewHistory.findByUserIdAndPaperId(user.getId(), p.getId())
+                .orElseGet(() -> {
+                    PaperViewHistory n = new PaperViewHistory();
+                    n.setUser(user);
+                    n.setPaper(p);
+                    return n;
+                });
+        h.setLastViewedAt(java.time.Instant.now());
+        viewHistory.save(h);
+        List<PaperViewHistory> all = viewHistory.findByUserIdOrderByLastViewedAtDesc(user.getId());
+        if (all.size() > 20) {
+            viewHistory.deleteAll(all.subList(20, all.size()));
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<Dtos.PaperDto> recentlyViewed(Long userId) {
+        Student user = auth.requireStudent(userId);
+        Set<Long> marked = bookmarkedIds(userId);
+        return viewHistory.findByUserIdOrderByLastViewedAtDesc(userId).stream()
+                .filter(h -> canSee(user, h.getPaper()))
+                .limit(20)
+                .map(h -> toDto(h.getPaper(), marked, h.getLastViewedAt())).toList();
+    }
+
+    private boolean canSee(Student user, QuestionPaper p) {
+        return p.getStatus() == QuestionPaper.Status.APPROVED
+                || p.getUploadedBy().getId().equals(user.getId())
+                || user.getRole() == Student.Role.ADMIN;
     }
 
     /* ---------------- Practice questions ---------------- */
@@ -437,8 +520,10 @@ public class QuestionBankService {
         if (!"application/pdf".equals(p.getContentType())) {
             p.setExtractedText("");
             p.setExtractionStatus(PdfTextExtractor.FAILED);
-            p.setExtractionMessage("Image upload: text reading needs OCR, which is not available. "
-                    + "Upload the PDF version for AI reading.");
+            p.setExtractionMessage("Image upload: text reading needs OCR, which is not available "
+                    + "in StudyFlow yet (no OCR service). Guidance: upload a text-based PDF "
+                    + "(exported/typed, not a photo or scan) for AI reading, or type the "
+                    + "questions manually in Practice Questions.");
             p.setPageEstimate(1);
             p.setExtractedQuestionsJson("[]");
             p.setExtractedAt(java.time.Instant.now());
@@ -484,6 +569,7 @@ public class QuestionBankService {
     @Transactional
     public Dtos.PaperTextDto paperText(Long userId, Long paperId) {
         QuestionPaper p = visiblePaper(userId, paperId);
+        recordView(auth.requireStudent(userId), p);
         if (p.getExtractionStatus() == null) {
             extractInto(p);
             papers.save(p);
@@ -716,12 +802,17 @@ public class QuestionBankService {
     }
 
     private Dtos.PaperDto toDto(QuestionPaper p) {
+        return toDto(p, Set.of(), null);
+    }
+
+    private Dtos.PaperDto toDto(QuestionPaper p, Set<Long> bookmarked, java.time.Instant lastViewedAt) {
         return new Dtos.PaperDto(p.getId(), p.getTitle(), p.getAcademicLevel(), p.getInstitution(),
                 p.getDepartment(), p.getClassLevel(), p.getCourse(), p.getSemester(), p.getSubject(),
                 p.getSubjectCode(), p.getExamType(), p.getYear(), p.getFileName(), p.getContentType(),
                 p.getSizeBytes(), p.getUploadedBy().getName(), p.getUploadedBy().getId(),
                 p.isVerified(), p.getStatus().name(), p.getDownloadCount(), p.getViewCount(),
-                p.getCreatedAt(), p.getExtractionStatus(), p.getPageEstimate());
+                p.getCreatedAt(), p.getExtractionStatus(), p.getPageEstimate(),
+                bookmarked.contains(p.getId()), lastViewedAt);
     }
 
     private Dtos.BankQuestionDto toDto(BankQuestion b) {
