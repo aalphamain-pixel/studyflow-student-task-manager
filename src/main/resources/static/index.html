@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="StudyFlow — a modern student task manager with dashboard, calendar, subjects and progress tracking." />
+  <title>StudyFlow · Student Task Manager</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ============ AUTH SCREEN (login / register) ============ -->
+  <div class="auth-screen" id="authScreen" hidden>
+    <div class="auth-card">
+      <div class="brand auth-brand">
+        <div class="brand-mark" aria-hidden="true">✓</div>
+        <div>
+          <strong>StudyFlow</strong>
+          <span>Student Task Manager</span>
+        </div>
+      </div>
+      <h1 id="authTitle">Welcome back</h1>
+      <p class="muted" id="authSubtitle">Log in to see your tasks, subjects and progress.</p>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="tabLogin">Log in</button>
+        <button type="button" class="auth-tab" id="tabRegister">Create account</button>
+      </div>
+
+      <form id="authForm">
+        <label id="authNameRow" hidden>Your name
+          <input id="authName" type="text" maxlength="100" autocomplete="name" placeholder="e.g. Alphamain" />
+        </label>
+        <label>Email
+          <input id="authEmail" type="email" maxlength="190" autocomplete="email" placeholder="you@college.edu" required />
+        </label>
+        <label>Password
+          <input id="authPassword" type="password" maxlength="100" autocomplete="current-password" placeholder="At least 8 characters" required />
+        </label>
+        <p class="form-error" id="authError" role="alert"></p>
+        <button class="btn btn-primary btn-block" id="authSubmit" type="submit">Log in</button>
+      </form>
+      <p class="hint auth-hint">Your password is stored only as a secure BCrypt hash in MySQL.
+        Each student sees only their own tasks.</p>
+    </div>
+  </div>
+
+  <div class="loading-overlay" id="loadingOverlay" hidden>
+    <div class="spinner" aria-label="Loading"></div>
+  </div>
+
+  <div class="app" id="appShell" hidden>
+    <!-- ============ SIDEBAR ============ -->
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">✓</div>
+        <div>
+          <strong>StudyFlow</strong>
+          <span>Student Task Manager</span>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-block" id="addTaskBtnSide" type="button">+ Add new task</button>
+
+      <nav class="nav">
+        <button class="nav-item active" type="button" data-view="dashboard"><span aria-hidden="true">▦</span> Dashboard</button>
+        <button class="nav-item" type="button" data-view="tasks"><span aria-hidden="true">☰</span> All tasks <span class="nav-count" id="navTaskCount">0</span></button>
+        <button class="nav-item" type="button" data-view="calendar"><span aria-hidden="true">▤</span> Calendar</button>
+        <button class="nav-item" type="button" data-view="progress"><span aria-hidden="true">◔</span> Progress</button>
+      </nav>
+
+      <div class="user-chip">
+        <div class="user-avatar" id="userAvatar">S</div>
+        <div class="user-meta">
+          <strong id="userName">Student</strong>
+          <span id="userEmail"></span>
+        </div>
+        <button class="icon-btn" id="logoutBtn" type="button" title="Log out" aria-label="Log out">⏻</button>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-head">
+          <h3>Subjects</h3>
+          <button class="link-btn" id="manageSubjectsBtn" type="button">Manage</button>
+        </div>
+        <div id="subjectList" class="subject-list"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-ghost btn-block" id="themeBtn" type="button">🌙 Dark mode</button>
+        <div class="backup-row">
+          <button class="btn btn-ghost" id="exportBtn" type="button">Export</button>
+          <label class="btn btn-ghost file-label" for="importFile">Import</label>
+          <input id="importFile" type="file" accept="application/json" hidden />
+        </div>
+        <p class="hint">Your tasks are saved in the database and follow your account.</p>
+      </div>
+    </aside>
+
+    <!-- ============ MAIN ============ -->
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">Dashboard</h1>
+          <p id="todayLine" class="muted"></p>
+        </div>
+        <div class="topbar-actions">
+          <label class="search-box">
+            <span aria-hidden="true">⌕</span>
+            <input id="globalSearch" type="search" placeholder="Search tasks…" aria-label="Search tasks" />
+          </label>
+          <button class="btn btn-primary" id="addTaskBtn" type="button">+ Add task</button>
+        </div>
+      </header>
+
+      <!-- ===== DASHBOARD VIEW ===== -->
+      <section class="view active" id="view-dashboard" aria-label="Dashboard">
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <h2>Overall progress</h2>
+              <span class="badge" id="progressBadge">0%</span>
+            </div>
+            <div class="progress-track big"><div class="progress-fill" id="overallFill"></div></div>
+            <p class="muted" id="progressMessage"></p>
+            <div id="priorityBreakdown" class="breakdown"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Coming up next</h2>
+              <button class="link-btn" type="button" data-goto="tasks">View all →</button>
+            </div>
+            <div id="upcomingList" class="mini-list"></div>
+          </article>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <h2>Progress by subject</h2>
+              <button class="link-btn" type="button" data-goto="progress">Full report →</button>
+            </div>
+            <div id="subjectProgress" class="subject-progress"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Recent activity</h2>
+            </div>
+            <div id="recentActivity" class="activity-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ===== TASKS VIEW ===== -->
+      <section class="view" id="view-tasks" aria-label="All tasks">
+        <article class="card filters-card">
+          <div class="filters">
+            <label>Search
+              <input id="filterSearch" type="search" placeholder="Title, subject, notes…" />
+            </label>
+            <label>Status
+              <select id="filterStatus">
+                <option value="all">All statuses</option>
+                <option value="pending">Pending</option>
+                <option value="completed">Completed</option>
+                <option value="overdue">Overdue</option>
+                <option value="today">Due today</option>
+              </select>
+            </label>
+            <label>Subject
+              <select id="filterSubject"><option value="all">All subjects</option></select>
+            </label>
+            <label>Priority
+              <select id="filterPriority">
+                <option value="all">All priorities</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+              </select>
+            </label>
+            <label>Sort by
+              <select id="sortBy">
+                <option value="due">Due date</option>
+                <option value="priority">Priority</option>
+                <option value="created">Recently added</option>
+                <option value="title">Title A–Z</option>
+              </select>
+            </label>
+            <button class="btn btn-ghost" id="clearFilters" type="button">Clear</button>
+          </div>
+          <div id="subjectChips" class="chips"></div>
+        </article>
+
+        <p class="muted result-line" id="resultLine"></p>
+        <div id="taskList" class="task-list"></div>
+        <div id="emptyState" class="empty card" hidden>
+          <div class="empty-icon" aria-hidden="true">🎉</div>
+          <h2>No tasks found</h2>
+          <p class="muted">Try a different search or filter — or add a new task to get started.</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" id="emptyAddBtn" type="button">+ Add task</button>
+            <button class="btn btn-ghost" id="sampleTasksBtn" type="button">Add sample tasks</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== CALENDAR VIEW ===== -->
+      <section class="view" id="view-calendar" aria-label="Calendar">
+        <article class="card">
+          <div class="card-head calendar-head">
+            <h2 id="calendarTitle">Calendar</h2>
+            <div class="calendar-actions">
+              <button class="btn btn-ghost" id="calPrev" type="button" aria-label="Previous month">←</button>
+              <button class="btn btn-ghost" id="calToday" type="button">Today</button>
+              <button class="btn btn-ghost" id="calNext" type="button" aria-label="Next month">→</button>
+            </div>
+          </div>
+          <div class="weekday-row" aria-hidden="true">
+            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+          </div>
+          <div id="calendarGrid" class="calendar-grid"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2 id="selectedDateTitle">Tasks on selected day</h2>
+            <button class="btn btn-primary" id="addForDateBtn" type="button">+ Add for this day</button>
+          </div>
+          <div id="selectedDateTasks" class="mini-list"></div>
+        </article>
+      </section>
+
+      <!-- ===== PROGRESS VIEW ===== -->
+      <section class="view" id="view-progress" aria-label="Progress">
+        <div class="grid-2">
+          <article class="card center-card">
+            <h2>Completion</h2>
+            <div class="ring-wrap">
+              <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="Completion percentage">
+                <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+                <circle class="ring-fill" id="ringFill" cx="60" cy="60" r="52"></circle>
+              </svg>
+              <div class="ring-label"><strong id="ringPercent">0%</strong><span>completed</span></div>
+            </div>
+            <p class="muted" id="ringMessage"></p>
+          </article>
+
+          <article class="card">
+            <h2>Last 7 days</h2>
+            <p class="muted">Tasks you completed each day.</p>
+            <div id="weekChart" class="week-chart"></div>
+            <div id="insights" class="insights"></div>
+          </article>
+        </div>
+
+        <article class="card">
+          <h2>Subject report</h2>
+          <div id="subjectReport" class="subject-progress"></div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- ============ TASK MODAL ============ -->
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="card-head">
+        <h2 id="modalTitle">Add task</h2>
+        <button class="icon-btn" id="closeModal" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="taskForm">
+        <input type="hidden" id="taskId" />
+        <label>Task title *
+          <input id="taskTitle" type="text" maxlength="120" placeholder="e.g. Finish DBMS assignment" required />
+        </label>
+        <div class="form-grid">
+          <label>Subject *
+            <select id="taskSubject" required></select>
+          </label>
+          <label>Due date *
+            <input id="taskDue" type="date" required />
+          </label>
+          <label>Priority
+            <select id="taskPriority">
+              <option value="LOW">Low</option>
+              <option value="MEDIUM" selected>Medium</option>
+              <option value="HIGH">High</option>
+            </select>
+          </label>
+          <label>Status
+            <select id="taskStatus">
+              <option value="PENDING">Pending</option>
+              <option value="COMPLETED">Completed</option>
+            </select>
+          </label>
+        </div>
+        <label>Notes
+          <textarea id="taskNotes" rows="3" maxlength="500" placeholder="Anything helpful — chapter, page numbers, links…"></textarea>
+        </label>
+        <p class="form-error" id="formError" role="alert"></p>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="cancelModal" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit" id="saveTaskBtn">Save task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ SUBJECTS MODAL ============ -->
+  <div class="modal-backdrop" id="subjectsBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="subjectsTitle">
+      <div class="card-head">
+        <h2 id="subjectsTitle">Manage subjects</h2>
+        <button class="icon-btn" id="closeSubjects" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="subjectForm" class="subject-form">
+        <input type="hidden" id="subjectId" />
+        <label>Subject name
+          <input id="subjectName" type="text" maxlength="60" placeholder="e.g. Data Structures" required />
+        </label>
+        <label>Colour
+          <input id="subjectColor" type="color" value="#5b5bd6" />
+        </label>
+        <button class="btn btn-primary" id="saveSubjectBtn" type="submit">Add subject</button>
+        <button class="btn btn-ghost" id="cancelSubjectEdit" type="button" hidden>Cancel edit</button>
+      </form>
+      <p class="form-error" id="subjectError" role="alert"></p>
+      <div id="subjectManagerList" class="subject-manager-list"></div>
+      <p class="hint">Deleting a subject also deletes its tasks. The app will ask you first.</p>
+    </div>
+  </div>
+
+  <!-- ============ CONFIRM MODAL ============ -->
+  <div class="modal-backdrop" id="confirmBackdrop" hidden>
+    <div class="modal small" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <h2 id="confirmTitle">Delete this task?</h2>
+      <p class="muted" id="confirmText"></p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="confirmCancel" type="button">Keep it</button>
+        <button class="btn btn-danger" id="confirmDelete" type="button">Yes, delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

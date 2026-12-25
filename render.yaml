@@ -1,0 +1,21 @@
+# Optional Render blueprint (https://render.com).
+# Create a MySQL-compatible database (e.g. TiDB Cloud Starter free tier)
+# and set DB_URL, DB_USERNAME, DB_PASSWORD in the Render dashboard.
+# Do not put real secrets in this file.
+services:
+  - type: web
+    name: studyflow-student-task-manager
+    runtime: docker
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
