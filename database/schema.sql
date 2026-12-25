@@ -291,6 +291,14 @@ CREATE TABLE IF NOT EXISTS question_papers (
   status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
   download_count BIGINT NOT NULL DEFAULT 0, view_count BIGINT NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  -- AI PDF Reader (additive; existing deployments: JPA ddl-auto=update adds these,
+  -- or run: ALTER TABLE question_papers ADD COLUMN extracted_text LONGTEXT,
+  -- ADD COLUMN extraction_status VARCHAR(40), ADD COLUMN extraction_message VARCHAR(500),
+  -- ADD COLUMN extracted_at TIMESTAMP NULL, ADD COLUMN page_estimate INT,
+  -- ADD COLUMN extracted_questions_json LONGTEXT;)
+  extracted_text LONGTEXT, extraction_status VARCHAR(40),
+  extraction_message VARCHAR(500), extracted_at TIMESTAMP NULL,
+  page_estimate INT, extracted_questions_json LONGTEXT,
   CONSTRAINT fk_papers_uploader FOREIGN KEY (uploaded_by_id) REFERENCES students(id),
   INDEX idx_papers_status (status), INDEX idx_papers_subject (subject),
   INDEX idx_papers_uploader (uploaded_by_id)

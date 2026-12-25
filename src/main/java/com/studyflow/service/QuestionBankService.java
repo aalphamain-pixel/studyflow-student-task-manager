@@ -96,6 +96,7 @@ public class QuestionBankService {
         } catch (IOException e) {
             throw new ApiExceptions.BadRequest("Could not read the uploaded file. Please try again.");
         }
+        extractInto(p);
         p.setUploadedBy(user);
         boolean trusted = user.getRole() == Student.Role.TEACHER || user.getRole() == Student.Role.ADMIN;
         p.setVerified(trusted);
@@ -428,6 +429,269 @@ public class QuestionBankService {
         return sb.toString();
     }
 
+    /* ---------------- AI PDF Reader ---------------- */
+
+    /** Extract text once and cache it on the paper (never re-extract unnecessarily). */
+    private void extractInto(QuestionPaper p) {
+        if (!"application/pdf".equals(p.getContentType())) {
+            p.setExtractedText("");
+            p.setExtractionStatus(PdfTextExtractor.FAILED);
+            p.setExtractionMessage("Image upload: text reading needs OCR, which is not available. "
+                    + "Upload the PDF version for AI reading.");
+            p.setPageEstimate(1);
+            p.setExtractedQuestionsJson("[]");
+            p.setExtractedAt(java.time.Instant.now());
+            return;
+        }
+        PdfTextExtractor.Result r = PdfTextExtractor.extract(p.getData());
+        p.setExtractedText(r.text());
+        p.setExtractionStatus(r.status());
+        p.setExtractionMessage(r.message());
+        p.setPageEstimate(r.pageEstimate());
+        try {
+            p.setExtractedQuestionsJson(json.writeValueAsString(
+                    PdfTextExtractor.splitQuestions(r.text())));
+        } catch (Exception e) {
+            p.setExtractedQuestionsJson("[]");
+        }
+        p.setExtractedAt(java.time.Instant.now());
+    }
+
+    private QuestionPaper visiblePaper(Long userId, Long paperId) {
+        Student user = auth.requireStudent(userId);
+        QuestionPaper p = papers.findById(paperId)
+                .orElseThrow(() -> new ApiExceptions.NotFound("Paper not found."));
+        boolean canSee = p.getStatus() == QuestionPaper.Status.APPROVED
+                || p.getUploadedBy().getId().equals(userId)
+                || user.getRole() == Student.Role.ADMIN;
+        if (!canSee) throw new ApiExceptions.NotFound("Paper not found.");
+        return p;
+    }
+
+    private List<String> extractedQuestions(QuestionPaper p) {
+        if (p.getExtractedQuestionsJson() == null) return List.of();
+        try {
+            return json.readValue(p.getExtractedQuestionsJson(),
+                    new TypeReference<List<String>>() {
+                    });
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    /** Extracted text + questions for review. Lazily extracts old papers once, then caches. */
+    @Transactional
+    public Dtos.PaperTextDto paperText(Long userId, Long paperId) {
+        QuestionPaper p = visiblePaper(userId, paperId);
+        if (p.getExtractionStatus() == null) {
+            extractInto(p);
+            papers.save(p);
+        }
+        return new Dtos.PaperTextDto(p.getId(), p.getTitle(), p.getSubject(), p.getYear(),
+                p.getExtractionStatus(), p.getExtractionMessage(), p.getPageEstimate(),
+                p.getExtractedText() == null ? "" : p.getExtractedText(),
+                extractedQuestions(p));
+    }
+
+    /** Force re-extraction (owner/admin only). */
+    @Transactional
+    public Dtos.PaperTextDto reextract(Long userId, Long paperId) {
+        Student user = auth.requireStudent(userId);
+        QuestionPaper p = papers.findById(paperId)
+                .orElseThrow(() -> new ApiExceptions.NotFound("Paper not found."));
+        if (!p.getUploadedBy().getId().equals(userId) && user.getRole() != Student.Role.ADMIN) {
+            throw new ApiExceptions.Forbidden("Only the uploader or an admin can re-read this paper.");
+        }
+        extractInto(p);
+        papers.save(p);
+        return paperText(userId, paperId);
+    }
+
+    private static final Set<String> STOP = Set.of("the", "and", "for", "with", "what", "explain",
+            "describe", "discuss", "write", "short", "notes", "question", "answer", "marks", "mark",
+            "following", "given", "using", "used", "use", "are", "is", "in", "of", "to", "a", "an",
+            "on", "by", "from", "that", "this", "which", "how", "why", "define", "list", "state",
+            "part", "section", "unit", "page", "total", "time", "hours", "max", "attempt", "any",
+            "all", "two", "three", "four", "five", "each", "their", "its", "it", "as", "at", "or");
+
+    /** Important keyword topics from actual extracted text (frequency, real data). */
+    private List<String> topTopics(String text, int limit) { return topTopics(text, limit, 2); }
+
+    private List<String> topTopics(String text, int limit, long minFreq) {
+        Map<String, Long> freq = new HashMap<>();
+        for (String w : text.toLowerCase().replaceAll("[^a-z0-9 ]", " ").split("\\s+")) {
+            if (w.length() >= 4 && !STOP.contains(w) && !w.matches(".*\\d.*")) {
+                freq.merge(w, 1L, Long::sum);
+            }
+        }
+        return freq.entrySet().stream()
+                .filter(e -> e.getValue() >= minFreq)
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                .limit(limit).map(Map.Entry::getKey).toList();
+    }
+
+    /**
+     * Analysis grounded in real extracted text: important topics, topics/questions
+     * repeated across approved papers of the same subject with the years they
+     * appeared (computed from stored text — never invented), plus AI summary.
+     */
+    @Transactional
+    public Dtos.PaperAnalysisDto analyzePaper(Long userId, Long paperId) {
+        QuestionPaper p = visiblePaper(userId, paperId);
+        if (p.getExtractionStatus() == null) {
+            extractInto(p);
+            papers.save(p);
+        }
+        String text = p.getExtractedText() == null ? "" : p.getExtractedText();
+        List<String> topics = topTopics(text, 10);
+
+        List<QuestionPaper> sameSubject = papers.search(QuestionPaper.Status.APPROVED,
+                null, null, null, null, null, null, null, p.getSubject());
+        Map<String, Set<Integer>> topicYears = new HashMap<>();
+        Map<String, Long> topicPapers = new HashMap<>();
+        int compared = 0;
+        for (QuestionPaper other : sameSubject) {
+            String t = other.getExtractedText();
+            if (t == null || t.isBlank()) continue;
+            compared++;
+            for (String topic : new HashSet<>(topTopics(t, 25, 1))) {
+                topicYears.computeIfAbsent(topic, k -> new TreeSet<>()).add(other.getYear());
+                topicPapers.merge(topic, 1L, Long::sum);
+            }
+        }
+        List<Dtos.RepeatedTopicDto> repeated = topicYears.entrySet().stream()
+                .filter(e -> topicPapers.getOrDefault(e.getKey(), 0L) >= 2)
+                .sorted((a, b) -> Long.compare(topicPapers.get(b.getKey()), topicPapers.get(a.getKey())))
+                .limit(10)
+                .map(e -> new Dtos.RepeatedTopicDto(e.getKey(),
+                        List.copyOf(e.getValue()), topicPapers.get(e.getKey())))
+                .toList();
+
+        String facts = "Paper: " + p.getTitle() + " (" + p.getSubject() + ", " + p.getYear()
+                + "). Extraction: " + p.getExtractionStatus() + ". Important topics from text: "
+                + (topics.isEmpty() ? "none detected" : String.join(", ", topics))
+                + ". Papers compared: " + compared + ". Repeated topics across years: "
+                + (repeated.isEmpty() ? "not enough extracted papers yet to compare"
+                        : repeated.stream().map(r -> r.topic() + " in " + r.years())
+                                .collect(Collectors.joining("; ")));
+        String excerpt = text.length() > 6000 ? text.substring(0, 6000) : text;
+        String prompt = "Analyse this real question paper for a student. Use ONLY the facts and "
+                + "extracted text below. Never invent questions, years or statistics. "
+                + "Give: important topics, what to revise first, exam tips. Simple English.\n\n"
+                + facts + "\n\nExtracted text:\n" + excerpt;
+        Optional<String> aiText = text.isBlank() ? Optional.empty() : ai.generate(prompt);
+        String summary = aiText.orElse("📊 Paper analysis (from real extracted data)\n" + facts
+                + (text.isBlank()
+                        ? "\n\nNo text could be extracted from this paper, so AI analysis is not possible. "
+                                + p.getExtractionMessage()
+                        : "\n\nRevise the important topics first"
+                                + (repeated.isEmpty() ? "."
+                                        : ", especially topics repeated across years.")));
+        return new Dtos.PaperAnalysisDto(p.getId(), p.getSubject(), topics, repeated,
+                compared, summary, aiText.isPresent());
+    }
+
+    /** Explain a selected extracted question, short or long, with follow-up support. */
+    public Dtos.AiExamPrepResponse explainQuestion(Long userId, Dtos.ExplainQuestionRequest req) {
+        auth.requireStudent(userId);
+        boolean longAnswer = "long".equalsIgnoreCase(req.style() == null ? "" : req.style());
+        StringBuilder prompt = new StringBuilder("Explain this exam question and its answer in ")
+                .append(longAnswer
+                        ? "detailed long-answer format (introduction, main points with headings, conclusion), "
+                        : "short-answer format (about 5-8 lines), ")
+                .append("very simple English, step by step:\n").append(req.question().trim());
+        if (req.followUp() != null && !req.followUp().isBlank()) {
+            prompt.append("\n\nStudent follow-up question: ").append(req.followUp().trim())
+                    .append("\nAnswer the follow-up too.");
+        }
+        return ai.generate(prompt.toString())
+                .map(t -> new Dtos.AiExamPrepResponse(t, true))
+                .orElseGet(() -> new Dtos.AiExamPrepResponse(
+                        "AI is not configured yet, so I cannot explain this question. "
+                                + "Tip: find what the question asks, recall the definition/formula, "
+                                + "then write points step by step"
+                                + (longAnswer ? " with headings and a conclusion." : " in 5-8 lines."), false));
+    }
+
+    /** Generate practice questions from a paper's actual extracted text. */
+    @Transactional
+    public Dtos.AiExamPrepResponse generatePractice(Long userId, Dtos.GeneratePracticeRequest req) {
+        auth.requireStudent(userId);
+        String format = req.format() == null ? "MCQ" : req.format().trim().toUpperCase();
+        if (!Set.of("MCQ", "2-MARK", "5-MARK", "10-MARK", "13-MARK", "15-MARK", "MIXED").contains(format)) {
+            throw new ApiExceptions.BadRequest("Format must be MCQ, 2-mark, 5-mark, 10-mark, 13-mark, 15-mark or mixed.");
+        }
+        int count = req.count() == null ? 10 : Math.max(1, Math.min(30, req.count()));
+        String difficulty = req.difficulty() == null ? "medium" : req.difficulty().trim().toLowerCase();
+        QuestionPaper p = req.paperId() == null ? null : visiblePaper(userId, req.paperId());
+        String subject = p != null ? p.getSubject()
+                : (req.subject() == null || req.subject().isBlank() ? null : req.subject().trim());
+        if (subject == null) throw new ApiExceptions.BadRequest("Please choose a paper or enter a subject.");
+        String text = p == null || p.getExtractedText() == null ? "" : p.getExtractedText();
+        String excerpt = text.length() > 7000 ? text.substring(0, 7000) : text;
+        String prompt = "Generate " + count + " " + difficulty + " practice questions in " + format
+                + " format for subject " + subject
+                + (excerpt.isBlank() ? "."
+                        : ", based ONLY on topics in this real extracted question paper text:\n" + excerpt)
+                + "\nNumber the questions. After all questions, give 'Answers & explanations' separately. "
+                + "Simple English.";
+        Optional<String> aiText = ai.generate(prompt);
+        if (aiText.isPresent()) return new Dtos.AiExamPrepResponse(aiText.get(), true);
+        // Honest fallback: reuse real extracted questions from the paper.
+        List<String> qs = p == null ? List.of() : extractedQuestions(p);
+        if (!qs.isEmpty()) {
+            StringBuilder sb = new StringBuilder("AI is not configured. Practice with the real "
+                    + "questions extracted from this paper (" + format + " style):\n");
+            qs.stream().limit(count).forEach(q -> sb.append("\n• ").append(q));
+            return new Dtos.AiExamPrepResponse(sb.toString(), false);
+        }
+        return new Dtos.AiExamPrepResponse(
+                "AI is not configured and this paper has no extracted questions yet. "
+                        + "Upload a text-based PDF or enable the AI key.", false);
+    }
+
+    /** Weak topics + revision plan from the student's real quiz history. */
+    @Transactional(readOnly = true)
+    public Dtos.AiExamPrepResponse weakTopicsPlan(Long userId) {
+        auth.requireStudent(userId);
+        List<QuizAttempt> history = attempts.findTop20ByUserIdOrderByCreatedAtDesc(userId);
+        if (history.isEmpty()) {
+            return new Dtos.AiExamPrepResponse(
+                    "No mock-test history yet. Take a mock test in the Mock Test tab first — "
+                            + "then I can find your weak subjects and make a revision plan.", false);
+        }
+        Map<String, double[]> bySubject = new HashMap<>();
+        for (QuizAttempt a : history) {
+            String subj = a.getSubject() == null || a.getSubject().isBlank() ? "General" : a.getSubject();
+            double[] agg = bySubject.computeIfAbsent(subj, k -> new double[2]);
+            agg[0] += a.getPercent();
+            agg[1] += 1;
+        }
+        List<Map.Entry<String, Double>> ranked = bySubject.entrySet().stream()
+                .map(e -> Map.entry(e.getKey(), Math.round(e.getValue()[0] / e.getValue()[1] * 10) / 10.0))
+                .sorted(Map.Entry.comparingByValue()).toList();
+        String facts = ranked.stream()
+                .map(e -> e.getKey() + ": average " + e.getValue() + "%")
+                .collect(Collectors.joining(", "));
+        String prompt = "Student mock-test averages by subject (real data): " + facts
+                + ". Identify weak subjects (lowest averages), and give a simple 7-day revision "
+                + "plan, weakest first. Simple English.";
+        return ai.generate(prompt)
+                .map(t -> new Dtos.AiExamPrepResponse(t + "\n\n📊 Data used: " + facts, true))
+                .orElseGet(() -> {
+                    StringBuilder sb = new StringBuilder("📊 Your mock-test averages: " + facts
+                            + "\n\nWeakest first — 7-day revision plan:\n");
+                    int day = 1;
+                    for (Map.Entry<String, Double> e : ranked) {
+                        sb.append("Day ").append(day++).append(": Revise ").append(e.getKey())
+                                .append(" (").append(e.getValue()).append("%) + 10 practice questions\n");
+                        if (day > 7) break;
+                    }
+                    sb.append("Last day: full mock test + revise mistakes.");
+                    return new Dtos.AiExamPrepResponse(sb.toString(), false);
+                });
+    }
+
     /* ---------------- Helpers ---------------- */
 
     private Student requireAdmin(Long userId) {
@@ -456,7 +720,7 @@ public class QuestionBankService {
                 p.getSubjectCode(), p.getExamType(), p.getYear(), p.getFileName(), p.getContentType(),
                 p.getSizeBytes(), p.getUploadedBy().getName(), p.getUploadedBy().getId(),
                 p.isVerified(), p.getStatus().name(), p.getDownloadCount(), p.getViewCount(),
-                p.getCreatedAt());
+                p.getCreatedAt(), p.getExtractionStatus(), p.getPageEstimate());
     }
 
     private Dtos.BankQuestionDto toDto(BankQuestion b) {

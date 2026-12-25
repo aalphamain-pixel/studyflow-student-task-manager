@@ -2116,6 +2116,13 @@ function qbGrad(subject) {
   return `qb-grad-${h}`;
 }
 
+function qbReadBadge(p) {
+  if (p.extractionStatus === 'SUCCESS') return '<span class="qb-badge read-ok">📖 AI readable</span>';
+  if (p.extractionStatus === 'PARTIAL') return '<span class="qb-badge read-partial">📖 Partially readable</span>';
+  if (p.extractionStatus === 'FAILED_SCANNED_OR_CORRUPT') return '<span class="qb-badge read-failed">⚠ Scanned/unreadable</span>';
+  return '';
+}
+
 function qbStatusBadge(item) {
   if (item.status === 'PENDING') return '<span class="qb-badge pending">⏳ Pending approval</span>';
   if (item.status === 'REJECTED') return '<span class="qb-badge rejected">✕ Rejected</span>';
@@ -2128,13 +2135,14 @@ function qbPaperCard(p, mine) {
     : `🎓 College${p.course ? ' · ' + escapeHtml(p.course) : ''}${p.semester ? ' · Sem ' + p.semester : ''}${p.department ? ' · ' + escapeHtml(p.department) : ''}`;
   return `<article class="qb-paper-card ${qbGrad(p.subject)}">
     <h3>${escapeHtml(p.title)}</h3>
-    <div>${qbStatusBadge(p)}</div>
+    <div>${qbStatusBadge(p)} ${qbReadBadge(p)}</div>
     <div class="qb-meta"><strong>${escapeHtml(p.subject)}</strong>${p.subjectCode ? ' (' + escapeHtml(p.subjectCode) + ')' : ''} · ${escapeHtml(p.examType)} · ${p.year}</div>
     <div class="qb-meta">${where}${p.institution ? ' · ' + escapeHtml(p.institution) : ''}</div>
     <div class="qb-meta">By ${escapeHtml(p.uploadedByName)} · 👁 ${p.viewCount} · ⬇ ${p.downloadCount}</div>
     <div class="qb-actions">
       <button type="button" data-qb-view="${p.id}">👁 View</button>
       <button type="button" data-qb-download="${p.id}">⬇ Download</button>
+      <button type="button" data-qb-read="${p.id}">📖 AI Read</button>
       ${mine ? `<button type="button" class="qb-del" data-qb-delete-paper="${p.id}">Delete</button>` : ''}
     </div>
   </article>`;
@@ -2281,6 +2289,42 @@ async function qbAiCall(path, button) {
   });
 }
 
+/* ---- AI PDF Reader ---- */
+const qbReader = { paperId: null, questions: [], lastQuestion: '' };
+
+async function qbOpenReader(id) {
+  const data = await api(`/api/question-bank/papers/${id}/text`);
+  qbReader.paperId = data.paperId;
+  qbReader.questions = data.questions || [];
+  $('qbReader').hidden = false;
+  $('qbReaderTitle').textContent = `📖 ${data.title}`;
+  const icon = data.extractionStatus === 'SUCCESS' ? '✅'
+    : data.extractionStatus === 'PARTIAL' ? '⚠️' : '❌';
+  $('qbReaderStatus').textContent = `${icon} ${data.extractionMessage || ''}`
+    + (data.pageEstimate ? ` · ~${data.pageEstimate} page(s)` : '')
+    + ` · ${qbReader.questions.length} question(s) detected`;
+  $('qbReaderText').textContent = data.extractedText || '(no text extracted)';
+  $('qbReaderOutput').hidden = true;
+  $('qbReaderQuestions').innerHTML = qbReader.questions.length
+    ? qbReader.questions.map((q, i) => `<article class="qb-question">
+        <strong>${escapeHtml(q)}</strong>
+        <div class="portal-form-actions">
+          <button class="small-btn" type="button" data-qb-explain="${i}" data-style="short">💡 Explain (short)</button>
+          <button class="small-btn" type="button" data-qb-explain="${i}" data-style="long">📝 Explain (long)</button>
+        </div></article>`).join('')
+    : '<p class="muted">No numbered questions detected in the extracted text.</p>';
+  $('qbReader').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function qbReaderAi(button, call) {
+  await withAiLoading(button, 'Thinking…', async () => {
+    const data = await call();
+    $('qbReaderOutput').hidden = false;
+    $('qbReaderOutput').innerHTML = aiTextHtml(data.text || data.summary || '');
+    $('qbReaderOutput').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+}
+
 function bindQuestionBank() {
   for (let c = 6; c <= 12; c++) $('qbClass').insertAdjacentHTML('beforeend', `<option value="${c}">Class ${c}</option>`);
   for (let s = 1; s <= 12; s++) $('qbSem').insertAdjacentHTML('beforeend', `<option value="${s}">Semester ${s}</option>`);
@@ -2412,7 +2456,64 @@ function bindQuestionBank() {
   $('qbAiMock').addEventListener('click', (e) => qbAiCall('/api/question-bank/ai/mock-test', e.currentTarget));
   $('qbAiExplain').addEventListener('click', (e) => qbAiCall('/api/question-bank/ai/explain', e.currentTarget));
 
+  $('qbReaderClose').addEventListener('click', () => { $('qbReader').hidden = true; });
+  $('qbReaderAnalyze').addEventListener('click', (e) => {
+    if (!qbReader.paperId) return;
+    qbReaderAi(e.currentTarget, async () => {
+      const a = await api(`/api/question-bank/papers/${qbReader.paperId}/analysis`);
+      const repeated = (a.repeatedTopics || []).map((r) =>
+        `• ${r.topic} — appeared in ${r.years.join(', ')} (${r.paperCount} papers)`).join('\n');
+      return { text: `${a.summary}\n\n🎯 Important topics: ${(a.importantTopics || []).join(', ') || 'none detected'}`
+        + `\n\n🔁 Repeated across years (${a.papersCompared} papers compared):\n${repeated || 'Not enough extracted papers yet.'}` };
+    }).catch((err) => toast(err.message));
+  });
+  $('qbReaderGenerate').addEventListener('click', (e) => {
+    if (!qbReader.paperId) return;
+    qbReaderAi(e.currentTarget, () => api('/api/question-bank/ai/generate-practice', {
+      method: 'POST',
+      body: JSON.stringify({
+        paperId: qbReader.paperId, format: $('qbGenFormat').value,
+        difficulty: $('qbGenDifficulty').value, count: 10
+      })
+    })).catch((err) => toast(err.message));
+  });
+  $('qbReaderReextract').addEventListener('click', async () => {
+    if (!qbReader.paperId) return;
+    try {
+      await api(`/api/question-bank/papers/${qbReader.paperId}/extract`, { method: 'POST' });
+      toast('Paper re-read ✓');
+      await qbOpenReader(qbReader.paperId);
+      await loadQbPapers();
+    } catch (err) { toast(err.message); }
+  });
+  $('qbAiWeak').addEventListener('click', (e) => {
+    withAiLoading(e.currentTarget, 'Thinking…', async () => {
+      const data = await api('/api/question-bank/ai/weak-topics');
+      showAiBadge('qbAiBadge', data.aiPowered);
+      $('qbAiOutput').hidden = false;
+      $('qbAiOutput').innerHTML = aiTextHtml(data.text);
+    }).catch((err) => toast(err.message));
+  });
+
   document.addEventListener('click', async (event) => {
+    const read = event.target.closest('[data-qb-read]');
+    if (read) {
+      qbShowTab('papers');
+      qbOpenReader(read.dataset.qbRead).catch((err) => toast(err.message));
+    }
+    const explain = event.target.closest('[data-qb-explain]');
+    if (explain) {
+      const question = qbReader.questions[Number(explain.dataset.qbExplain)] || '';
+      qbReader.lastQuestion = question;
+      qbReaderAi(explain, () => api('/api/question-bank/ai/explain-question', {
+        method: 'POST',
+        body: JSON.stringify({
+          paperId: qbReader.paperId, question,
+          style: explain.dataset.style,
+          followUp: $('qbFollowUp').value.trim() || null
+        })
+      })).catch((err) => toast(err.message));
+    }
     const view = event.target.closest('[data-qb-view]');
     if (view) qbOpenFile(view.dataset.qbView, false);
     const download = event.target.closest('[data-qb-download]');

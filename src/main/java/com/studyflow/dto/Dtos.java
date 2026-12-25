@@ -347,7 +347,38 @@ public final class Dtos {
                            String subject, String subjectCode, String examType, int year,
                            String fileName, String contentType, long sizeBytes,
                            String uploadedByName, Long uploadedById, boolean verified, String status,
-                           long downloadCount, long viewCount, Instant createdAt) {
+                           long downloadCount, long viewCount, Instant createdAt,
+                           String extractionStatus, Integer pageEstimate) {
+    }
+
+    /** Extracted text + split questions for the AI PDF Reader. */
+    public record PaperTextDto(Long paperId, String title, String subject, int year,
+                               String extractionStatus, String extractionMessage,
+                               Integer pageEstimate, String extractedText,
+                               java.util.List<String> questions) {
+    }
+
+    public record RepeatedTopicDto(String topic, java.util.List<Integer> years, long paperCount) {
+    }
+
+    public record PaperAnalysisDto(Long paperId, String subject,
+                                   java.util.List<String> importantTopics,
+                                   java.util.List<RepeatedTopicDto> repeatedTopics,
+                                   int papersCompared, String summary, boolean aiPowered) {
+    }
+
+    public record ExplainQuestionRequest(Long paperId,
+                                         @jakarta.validation.constraints.NotBlank(message = "Please select or paste a question")
+                                         @jakarta.validation.constraints.Size(max = 3000) String question,
+                                         @jakarta.validation.constraints.Size(max = 20) String style,
+                                         @jakarta.validation.constraints.Size(max = 2000) String followUp) {
+    }
+
+    public record GeneratePracticeRequest(Long paperId,
+                                          @jakarta.validation.constraints.Size(max = 100) String subject,
+                                          @jakarta.validation.constraints.Size(max = 30) String format,
+                                          @jakarta.validation.constraints.Size(max = 20) String difficulty,
+                                          Integer count) {
     }
 
     public record BankQuestionRequest(

@@ -683,6 +683,32 @@
             <div class="portal-form-actions"><button class="btn btn-primary" id="qbSearchBtn" type="button">Search papers</button></div>
           </article>
           <div id="qbPapers" class="qb-grid"></div>
+          <article class="card qb-reader" id="qbReader" hidden>
+            <div class="card-head"><h2 id="qbReaderTitle">📖 AI PDF Reader</h2>
+              <button class="btn btn-ghost" id="qbReaderClose" type="button">✕ Close</button></div>
+            <p class="muted" id="qbReaderStatus"></p>
+            <div class="portal-form-actions">
+              <button class="btn btn-primary" id="qbReaderAnalyze" type="button">🧠 AI analysis</button>
+              <select id="qbGenFormat" aria-label="Practice format">
+                <option value="MCQ">MCQ</option><option value="2-MARK">2-mark</option>
+                <option value="5-MARK">5-mark</option><option value="10-MARK">10-mark</option>
+                <option value="13-MARK">13-mark</option><option value="15-MARK">15-mark</option>
+                <option value="MIXED">Mixed</option>
+              </select>
+              <select id="qbGenDifficulty" aria-label="Difficulty">
+                <option value="easy">Easy</option><option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+              <button class="btn btn-ghost" id="qbReaderGenerate" type="button">✍️ Generate practice</button>
+              <button class="btn btn-ghost" id="qbReaderReextract" type="button">🔄 Re-read PDF</button>
+            </div>
+            <div id="qbReaderOutput" class="ai-output" hidden></div>
+            <h3>Extracted questions</h3>
+            <div id="qbReaderQuestions" class="mini-list"></div>
+            <label>Follow-up question<input id="qbFollowUp" type="text" maxlength="2000" placeholder="Ask a follow-up about the explained question…" /></label>
+            <details><summary>Full extracted text</summary>
+              <pre id="qbReaderText" class="qb-extracted"></pre></details>
+          </article>
           <article class="card">
             <div class="card-head"><h2>⬆ Upload a question paper</h2></div>
             <form id="qbUploadForm" class="portal-form">
@@ -762,7 +788,7 @@
         <div class="qb-pane" id="qb-pane-ai" hidden>
           <article class="card ai-card">
             <div class="card-head"><h2>🤖 AI Exam Preparation</h2><span class="badge" id="qbAiBadge" hidden>AI</span></div>
-            <p class="muted">AI uses subject/topic details and real question-bank data. (PDF text reading is not available yet — paste a question below to get it explained.) More doubt help in the <button class="link-btn" type="button" data-goto="ai">AI Assistant</button>.</p>
+            <p class="muted">AI reads uploaded PDF papers (tap 📖 AI Read on any paper), uses real question-bank data, and explains questions in simple English. Scanned/image PDFs cannot be read yet (no OCR). More doubt help in the <button class="link-btn" type="button" data-goto="ai">AI Assistant</button>.</p>
             <div class="form-grid">
               <label>Subject *<input id="qbAiSubject" type="text" maxlength="100" placeholder="e.g. DBMS" /></label>
               <label>Topic<input id="qbAiTopic" type="text" maxlength="500" placeholder="e.g. Normalization" /></label>
@@ -775,6 +801,7 @@
               <button class="btn btn-ghost" id="qbAiRepeated" type="button">Repeated topics</button>
               <button class="btn btn-ghost" id="qbAiMock" type="button">AI mock test</button>
               <button class="btn btn-ghost" id="qbAiExplain" type="button">Explain question</button>
+              <button class="btn btn-ghost" id="qbAiWeak" type="button">🎯 My weak topics &amp; revision plan</button>
             </div>
             <div id="qbAiOutput" class="ai-output" hidden></div>
           </article>

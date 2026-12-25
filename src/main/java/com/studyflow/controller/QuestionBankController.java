@@ -89,6 +89,39 @@ public class QuestionBankController {
                 .body(f.data());
     }
 
+    /* AI PDF Reader */
+    @GetMapping("/papers/{id}/text")
+    public Dtos.PaperTextDto paperText(@PathVariable Long id) {
+        return bank.paperText(me(), id);
+    }
+
+    @PostMapping("/papers/{id}/extract")
+    public Dtos.PaperTextDto reextract(@PathVariable Long id) {
+        return bank.reextract(me(), id);
+    }
+
+    @GetMapping("/papers/{id}/analysis")
+    public Dtos.PaperAnalysisDto analyzePaper(@PathVariable Long id) {
+        return bank.analyzePaper(me(), id);
+    }
+
+    @PostMapping("/ai/explain-question")
+    public Dtos.AiExamPrepResponse explainQuestion(
+            @Valid @RequestBody Dtos.ExplainQuestionRequest request) {
+        return bank.explainQuestion(me(), request);
+    }
+
+    @PostMapping("/ai/generate-practice")
+    public Dtos.AiExamPrepResponse generatePractice(
+            @Valid @RequestBody Dtos.GeneratePracticeRequest request) {
+        return bank.generatePractice(me(), request);
+    }
+
+    @GetMapping("/ai/weak-topics")
+    public Dtos.AiExamPrepResponse weakTopics() {
+        return bank.weakTopicsPlan(me());
+    }
+
     /* Practice questions */
     @GetMapping("/questions")
     public List<Dtos.BankQuestionDto> questions(@RequestParam(required = false) String q,

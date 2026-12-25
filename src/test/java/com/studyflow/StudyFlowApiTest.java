@@ -1091,4 +1091,162 @@ class StudyFlowApiTest {
                 .andExpect(jsonPath("$.text").value(
                         org.hamcrest.Matchers.containsString("OOP")));
     }
+
+    /** Build a real multi-page PDF with FlateDecode text streams. */
+    private byte[] makePdf(String... pageTexts) throws Exception {
+        java.io.ByteArrayOutputStream pdf = new java.io.ByteArrayOutputStream();
+        pdf.write("%PDF-1.4\n".getBytes());
+        int obj = 1;
+        StringBuilder kids = new StringBuilder();
+        java.util.List<Integer> pageObjs = new java.util.ArrayList<>();
+        for (int i = 0; i < pageTexts.length; i++) pageObjs.add(3 + i * 2);
+        for (int id : pageObjs) kids.append(id).append(" 0 R ");
+        pdf.write(("1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n").getBytes());
+        pdf.write(("2 0 obj << /Type /Pages /Kids [" + kids + "] /Count "
+                + pageTexts.length + " >> endobj\n").getBytes());
+        for (int i = 0; i < pageTexts.length; i++) {
+            int pageId = pageObjs.get(i);
+            int contentId = pageId + 1;
+            pdf.write((pageId + " 0 obj << /Type /Page /Parent 2 0 R /Contents "
+                    + contentId + " 0 R >> endobj\n").getBytes());
+            StringBuilder content = new StringBuilder("BT /F1 12 Tf 50 750 Td\n");
+            for (String line : pageTexts[i].split("\n")) {
+                content.append("(").append(line.replace("\\", "\\\\")
+                        .replace("(", "\\(").replace(")", "\\)"))
+                        .append(") Tj 0 -20 Td\n");
+            }
+            content.append("ET");
+            java.util.zip.Deflater def = new java.util.zip.Deflater();
+            def.setInput(content.toString().getBytes());
+            def.finish();
+            byte[] buf = new byte[4096];
+            int n = def.deflate(buf);
+            def.end();
+            pdf.write((contentId + " 0 obj << /Length " + n
+                    + " /Filter /FlateDecode >> stream\n").getBytes());
+            pdf.write(buf, 0, n);
+            pdf.write("\nendstream endobj\n".getBytes());
+        }
+        pdf.write("trailer << /Root 1 0 R >>\n%%EOF".getBytes());
+        return pdf.toByteArray();
+    }
+
+    @Test
+    void pdfReaderExtractionAnalysisAndPermissions() throws Exception {
+        String studentAuth = "Bearer " + register(uniqueEmail()).get("token").asText();
+        String teacherAuth = "Bearer " + registerWithRole(uniqueEmail(), "TEACHER")
+                .get("token").asText();
+
+        // Teacher uploads a real 2-page text PDF -> extracted on upload
+        byte[] pdf2025 = makePdf(
+                "DBMS University Examination 2025\n"
+                        + "Q1. Explain normalization and normal forms in database design with examples.\n"
+                        + "Q2. Describe transaction management and ACID properties in detail.",
+                "Q3. Explain indexing and B plus trees in database systems clearly.\n"
+                        + "Q4. Discuss normalization again with a suitable database example.");
+        MockMultipartFile file = new MockMultipartFile("file", "dbms-2025.pdf",
+                "application/pdf", pdf2025);
+        MvcResult up = mvc.perform(multipart("/api/question-bank/papers").file(file)
+                        .param("title", "DBMS Reader 2025").param("academicLevel", "COLLEGE")
+                        .param("department", "CSE").param("semester", "5")
+                        .param("subject", "DBMSReader").param("examType", "UNIVERSITY")
+                        .param("year", "2025").header("Authorization", teacherAuth))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.extractionStatus").value("SUCCESS"))
+                .andExpect(jsonPath("$.pageEstimate").value(2))
+                .andReturn();
+        long paperId = json.readTree(up.getResponse().getContentAsString()).get("id").asLong();
+
+        // Extracted text + split questions available to student (approved paper)
+        mvc.perform(get("/api/question-bank/papers/" + paperId + "/text")
+                        .header("Authorization", studentAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.extractionStatus").value("SUCCESS"))
+                .andExpect(jsonPath("$.extractedText").value(
+                        org.hamcrest.Matchers.containsString("normalization")))
+                .andExpect(jsonPath("$.questions.length()").value(4));
+
+        // Second year paper with same topic -> repeated topic with real years
+        byte[] pdf2024 = makePdf(
+                "DBMS University Examination 2024\n"
+                        + "Q1. Explain normalization and database design normal forms with examples.\n"
+                        + "Q2. Describe SQL queries and database indexing methods in detail.");
+        MockMultipartFile file2 = new MockMultipartFile("file", "dbms-2024.pdf",
+                "application/pdf", pdf2024);
+        mvc.perform(multipart("/api/question-bank/papers").file(file2)
+                        .param("title", "DBMS Reader 2024").param("academicLevel", "COLLEGE")
+                        .param("subject", "DBMSReader").param("examType", "UNIVERSITY")
+                        .param("year", "2024").header("Authorization", teacherAuth))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/question-bank/papers/" + paperId + "/analysis")
+                        .header("Authorization", studentAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.papersCompared").value(
+                        org.hamcrest.Matchers.greaterThanOrEqualTo(2)))
+                .andExpect(jsonPath("$.importantTopics").value(
+                        org.hamcrest.Matchers.hasItem("normalization")))
+                .andExpect(jsonPath("$.repeatedTopics[?(@.topic=='normalization')].years")
+                        .value(org.hamcrest.Matchers.hasItem(
+                                org.hamcrest.Matchers.hasItems(2024, 2025))));
+
+        // Corrupt PDF -> FAILED status, paper still stored
+        MockMultipartFile corrupt = new MockMultipartFile("file", "bad.pdf",
+                "application/pdf", "not a pdf at all".getBytes());
+        mvc.perform(multipart("/api/question-bank/papers").file(corrupt)
+                        .param("academicLevel", "COLLEGE").param("subject", "DBMSReader")
+                        .param("examType", "MODEL").param("year", "2025")
+                        .header("Authorization", teacherAuth))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.extractionStatus").value("FAILED_SCANNED_OR_CORRUPT"));
+
+        // Scanned-like PDF (valid header, no text) -> reported honestly, no fake OCR
+        MockMultipartFile scanned = new MockMultipartFile("file", "scan.pdf",
+                "application/pdf", makePdf(""));
+        mvc.perform(multipart("/api/question-bank/papers").file(scanned)
+                        .param("academicLevel", "COLLEGE").param("subject", "DBMSReader")
+                        .param("examType", "MODEL").param("year", "2025")
+                        .header("Authorization", teacherAuth))
+                .andExpect(jsonPath("$.extractionStatus").value("FAILED_SCANNED_OR_CORRUPT"));
+
+        // Student pending paper: extracted text hidden from others
+        MockMultipartFile studentPdf = new MockMultipartFile("file", "mine.pdf",
+                "application/pdf", pdf2025);
+        MvcResult mine = mvc.perform(multipart("/api/question-bank/papers").file(studentPdf)
+                        .param("academicLevel", "COLLEGE").param("subject", "DBMSReader")
+                        .param("examType", "INTERNAL").param("year", "2025")
+                        .header("Authorization", studentAuth))
+                .andExpect(jsonPath("$.status").value("PENDING")).andReturn();
+        long pendingId = json.readTree(mine.getResponse().getContentAsString()).get("id").asLong();
+        mvc.perform(get("/api/question-bank/papers/" + pendingId + "/text")
+                        .header("Authorization", teacherAuth))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/question-bank/papers/" + pendingId + "/text")
+                        .header("Authorization", studentAuth))
+                .andExpect(status().isOk());
+
+        // Explain + generate practice fall back honestly without AI key
+        mvc.perform(post("/api/question-bank/ai/explain-question")
+                        .header("Authorization", studentAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paperId\":" + paperId
+                                + ",\"question\":\"Explain normalization\",\"style\":\"long\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiPowered").value(false))
+                .andExpect(jsonPath("$.text").isNotEmpty());
+        mvc.perform(post("/api/question-bank/ai/generate-practice")
+                        .header("Authorization", studentAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paperId\":" + paperId
+                                + ",\"format\":\"13-MARK\",\"difficulty\":\"hard\",\"count\":5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiPowered").value(false))
+                .andExpect(jsonPath("$.text").value(
+                        org.hamcrest.Matchers.containsString("normalization")));
+
+        // Weak topics: no history message, then real plan after a quiz attempt
+        String freshAuth = "Bearer " + register(uniqueEmail()).get("token").asText();
+        mvc.perform(get("/api/question-bank/ai/weak-topics").header("Authorization", freshAuth))
+                .andExpect(jsonPath("$.text").value(
+                        org.hamcrest.Matchers.containsString("No mock-test history")));
+    }
 }

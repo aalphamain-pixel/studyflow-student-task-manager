@@ -621,3 +621,13 @@ body.dark .qb-hero { background: linear-gradient(135deg, rgba(124,58,237,.28), r
   .qb-grid { grid-template-columns: 1fr; }
   .qb-tab { flex: 1 1 30%; padding: .55rem .4rem; font-size: .88rem; }
 }
+
+.qb-badge.read-ok { color: #065f46; } .qb-badge.read-partial { color: #92400e; }
+.qb-badge.read-failed { color: #991b1b; }
+.qb-reader { border: 2px solid transparent; background:
+  linear-gradient(var(--surface), var(--surface)) padding-box,
+  linear-gradient(135deg, #7c3aed, #06b6d4, #f59e0b) border-box; }
+.qb-extracted { white-space: pre-wrap; word-break: break-word; max-height: 420px; overflow: auto;
+  background: var(--surface-2); border-radius: 12px; padding: .8rem; font-size: .85rem; }
+.qb-reader select { padding: .5rem .7rem; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); }

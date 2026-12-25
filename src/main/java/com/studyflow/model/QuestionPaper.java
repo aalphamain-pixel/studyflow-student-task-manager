@@ -44,6 +44,14 @@ public class QuestionPaper {
     @Column(name = "view_count", nullable = false) private long viewCount;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt = Instant.now();
 
+    // AI PDF Reader: extracted once on upload (or on demand for old papers), then cached.
+    @Lob @Column(name = "extracted_text", columnDefinition = "LONGTEXT") private String extractedText;
+    @Column(name = "extraction_status", length = 40) private String extractionStatus;
+    @Column(name = "extraction_message", length = 500) private String extractionMessage;
+    @Column(name = "extracted_at") private Instant extractedAt;
+    @Column(name = "page_estimate") private Integer pageEstimate;
+    @Lob @Column(name = "extracted_questions_json", columnDefinition = "LONGTEXT") private String extractedQuestionsJson;
+
     public Long getId() { return id; }
     public String getTitle() { return title; } public void setTitle(String v) { title = v; }
     public String getAcademicLevel() { return academicLevel; } public void setAcademicLevel(String v) { academicLevel = v; }
@@ -66,4 +74,10 @@ public class QuestionPaper {
     public long getDownloadCount() { return downloadCount; } public void setDownloadCount(long v) { downloadCount = v; }
     public long getViewCount() { return viewCount; } public void setViewCount(long v) { viewCount = v; }
     public Instant getCreatedAt() { return createdAt; }
+    public String getExtractedText() { return extractedText; } public void setExtractedText(String v) { extractedText = v; }
+    public String getExtractionStatus() { return extractionStatus; } public void setExtractionStatus(String v) { extractionStatus = v; }
+    public String getExtractionMessage() { return extractionMessage; } public void setExtractionMessage(String v) { extractionMessage = v; }
+    public Instant getExtractedAt() { return extractedAt; } public void setExtractedAt(Instant v) { extractedAt = v; }
+    public Integer getPageEstimate() { return pageEstimate; } public void setPageEstimate(Integer v) { pageEstimate = v; }
+    public String getExtractedQuestionsJson() { return extractedQuestionsJson; } public void setExtractedQuestionsJson(String v) { extractedQuestionsJson = v; }
 }
