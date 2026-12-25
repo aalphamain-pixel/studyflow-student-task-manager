@@ -9,9 +9,8 @@
 A complete student task management web application — built by a college
 student learning full-stack development, one real project at a time.
 
-<!-- Live demo: add your public URL here after deployment
-**Live demo:** https://your-studyflow-url.example
--->
+**🚀 Live demo:** [https://studyflow-student-task-manager-osb9.onrender.com](https://studyflow-student-task-manager-osb9.onrender.com)  
+_(Free hosting: first load after idle time may take ~1 minute to wake up.)_
 
 ## Screenshots
 
