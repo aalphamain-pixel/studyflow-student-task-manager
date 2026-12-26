@@ -94,12 +94,19 @@ public class AiService {
     private final String apiKey;
     private final String model;
     private final String aiUrl;
+    private final SlidingWindowRateLimiter slidingLimiter;
+
+    /** Max AI questions (ask + study-plan) per user per day. */
+    @Value("${app.rate-limit.ai-questions-per-day:30}")
+    private int aiQuestionsPerDay;
 
     public AiService(TaskRepository tasks, SubjectRepository subjects, StudentRepository students,
                      ObjectMapper json,
                      @Value("${AI_API_KEY:}") String apiKey,
                      @Value("${AI_MODEL:llama-3.3-70b-versatile}") String model,
-                     @Value("${AI_BASE_URL:}") String aiUrl) {
+                     @Value("${AI_BASE_URL:}") String aiUrl,
+                     SlidingWindowRateLimiter slidingLimiter) {
+        this.slidingLimiter = slidingLimiter;
         this.tasks = tasks;
         this.subjects = subjects;
         this.students = students;
@@ -114,8 +121,26 @@ public class AiService {
 
     /* ================= 1. Ask a doubt ================= */
 
+    /**
+     * Daily AI quota guard: max 30 AI questions per user per day, shared by
+     * ask-a-doubt and study-plan (both call the AI). Counts before any AI
+     * call, so the owner's Gemini quota stays safe for all students even if
+     * one user spams. The date in the key resets the count next day.
+     * Photo explanation (10/day) and OCR (5/day) keep their own caps.
+     */
+    private boolean tryAcquireAiQuestion(Long studentId) {
+        return slidingLimiter.tryAcquire(
+                "ai-questions|" + studentId + "|" + LocalDate.now(),
+                aiQuestionsPerDay, Duration.ofDays(2));
+    }
+
     public Dtos.AiAskResponse ask(Long studentId, String question,
                                   String previousQuestion, String previousAnswer) {
+        if (!tryAcquireAiQuestion(studentId)) {
+            throw new com.studyflow.exception.ApiExceptions.TooManyRequests(
+                    "You have used today's AI question limit (" + aiQuestionsPerDay
+                            + "). Please try again tomorrow.");
+        }
         LocalDate today = LocalDate.now();
         String lengthRule = lengthInstruction(question);
         String languageRule = languageInstruction(question);
@@ -396,6 +421,14 @@ public class AiService {
         int hours = hoursPerDay == null ? 2 : Math.min(12, Math.max(1, hoursPerDay));
         List<Task> pending = pendingTasks(studentId);
 
+        // Study-plan also calls the AI, so it shares the same daily limit.
+        // Over the limit the student still gets the rule-based plan below
+        // (no AI call), instead of an error.
+        if (!tryAcquireAiQuestion(studentId)) {
+            return new Dtos.AiStudyPlanResponse(
+                    ruleBasedPlan(studentId, pending, today, exam, hours), false);
+        }
+
         String prompt = "Make a day-by-day study plan for this student.\n"
                 + "Today: " + today.format(DAY) + "\n"
                 + "Exam / target date: " + exam.format(DAY) + "\n"
@@ -432,8 +465,16 @@ public class AiService {
                 + "they differ from other days — do not give generic stock advice "
                 + "that would fit any student on any day. Each suggestion should "
                 + "say what to do and roughly how long it takes.";
-        Optional<List<String>> ai = chat(prompt).map(AiService::parseBulletList)
-                .filter(list -> !list.isEmpty());
+        // Suggestions also call the AI. They get their own daily bucket
+        // (same size) so tapping Tips cannot eat the student's 30 doubt
+        // questions; over the bucket, rule-based tips are shown instead.
+        boolean aiAllowed = slidingLimiter.tryAcquire(
+                "ai-suggestions|" + studentId + "|" + today,
+                aiQuestionsPerDay, Duration.ofDays(2));
+        Optional<List<String>> ai = aiAllowed
+                ? chat(prompt).map(AiService::parseBulletList)
+                        .filter(list -> !list.isEmpty())
+                : Optional.empty();
         return ai.map(list -> new Dtos.AiSuggestionsResponse(list, true))
                 .orElseGet(() -> new Dtos.AiSuggestionsResponse(
                         ruleBasedSuggestions(all, pending, today), false));

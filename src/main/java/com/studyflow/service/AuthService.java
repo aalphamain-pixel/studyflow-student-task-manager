@@ -41,7 +41,16 @@ public class AuthService {
     private final JwtService jwtService;
     private final ActivityService activity;
     private final LoginRateLimiter rateLimiter;
+    private final SlidingWindowRateLimiter slidingLimiter;
     private final PasswordResetTokenRepository resetTokens;
+
+    /** Max new accounts per IP per hour (bot / fake-account protection). */
+    @Value("${app.rate-limit.register-per-hour:5}")
+    private int registerLimitPerHour;
+
+    /** Max forgot-password requests per email per hour. */
+    @Value("${app.rate-limit.forgot-password-per-hour:3}")
+    private int forgotPasswordLimitPerHour;
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AuthService.class);
 
     /** Optional: the account registered with this email becomes ADMIN (teacher approval). */
@@ -51,6 +60,7 @@ public class AuthService {
     public AuthService(StudentRepository students, SubjectRepository subjects,
                        PasswordEncoder passwordEncoder, JwtService jwtService,
                        ActivityService activity, LoginRateLimiter rateLimiter,
+                       SlidingWindowRateLimiter slidingLimiter,
                        PasswordResetTokenRepository resetTokens) {
         this.students = students;
         this.subjects = subjects;
@@ -58,14 +68,30 @@ public class AuthService {
         this.jwtService = jwtService;
         this.activity = activity;
         this.rateLimiter = rateLimiter;
+        this.slidingLimiter = slidingLimiter;
         this.resetTokens = resetTokens;
     }
 
     @Transactional
     public Dtos.AuthResponse register(Dtos.RegisterRequest request) {
+        return register(request, "unknown");
+    }
+
+    @Transactional
+    public Dtos.AuthResponse register(Dtos.RegisterRequest request, String ip) {
         String email = request.email().trim().toLowerCase();
         if (students.existsByEmailIgnoreCase(email)) {
             throw new ApiExceptions.Conflict("An account with this email already exists. Please log in.");
+        }
+        // Rate limit: max 5 new accounts per hour from one IP, so a bot
+        // cannot fill the database with fake accounts. Checked after the
+        // duplicate-email check so honest mistakes do not use up the limit.
+        // Note: students sharing one college Wi-Fi share one IP, so a whole
+        // class registering together could hit this — they only wait an hour.
+        if (!slidingLimiter.tryAcquire("register|" + (ip == null ? "?" : ip),
+                registerLimitPerHour, Duration.ofHours(1))) {
+            throw new ApiExceptions.TooManyRequests(
+                    "Too many accounts created. Please wait some time and try again.");
         }
         Student newStudent = new Student(
                 request.name().trim(), email, passwordEncoder.encode(request.password()));
@@ -133,7 +159,13 @@ public class AuthService {
     @Transactional
     public Dtos.MessageResponse forgotPassword(String emailRaw) {
         String email = emailRaw == null ? "" : emailRaw.trim().toLowerCase();
-        students.findByEmailIgnoreCase(email).ifPresent(student -> {
+        // Rate limit: max 3 reset requests per email per hour. Over the
+        // limit we still return the exact same generic message below and
+        // simply do not create a new token, so the response never reveals
+        // whether the account exists (anti-enumeration stays intact).
+        boolean allowed = slidingLimiter.tryAcquire("forgot-password|" + email,
+                forgotPasswordLimitPerHour, Duration.ofHours(1));
+        if (allowed) students.findByEmailIgnoreCase(email).ifPresent(student -> {
             resetTokens.deleteByStudentId(student.getId());
             byte[] raw = new byte[32];
             new SecureRandom().nextBytes(raw);

@@ -21,8 +21,9 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public Dtos.AuthResponse register(@Valid @RequestBody Dtos.RegisterRequest request) {
-        return auth.register(request);
+    public Dtos.AuthResponse register(@Valid @RequestBody Dtos.RegisterRequest request,
+                                      HttpServletRequest http) {
+        return auth.register(request, clientIp(http));
     }
 
     @PostMapping("/login")
