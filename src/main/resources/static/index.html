@@ -690,7 +690,7 @@
       <section class="view" id="view-questionbank" aria-label="Question Bank">
         <article class="card qb-hero">
           <div class="card-head"><h2>Question Bank &amp; Previous Year Papers</h2></div>
-          <p class="muted">Shared papers and practice questions for school (Class 6–12) and college (UG/PG). Teacher uploads are verified ✓. Student uploads appear after admin approval.</p>
+          <p class="muted">Shared papers and practice questions for school (Class 6–12) and college (UG/PG). Only teachers and admin upload papers. Teacher uploads are verified ✓.</p>
           <div class="qb-tabs" role="tablist">
             <button type="button" class="qb-tab active" data-qb-tab="papers">Papers</button>
             <button type="button" class="qb-tab" data-qb-tab="questions">Practice</button>
@@ -717,14 +717,15 @@
             </div>
             <div class="portal-form-actions"><button class="btn btn-primary qb-search-btn" id="qbSearchBtn" type="button">Search papers</button></div>
           </article>
-          <article class="card" id="qbRecentCard" hidden><div class="card-head"><h2>Recently viewed</h2></div><div id="qbRecent" class="qb-grid"></div></article>
-          <article class="card" id="qbBookmarksCard" hidden><div class="card-head"><h2>My bookmarks</h2></div><div id="qbBookmarks" class="qb-grid"></div></article>
+          <article class="card" id="qbResultsCard"><div class="card-head"><h2 id="qbResultsHeading">Search results</h2></div>
           <div id="qbPapers" class="qb-grid"></div>
           <div class="portal-form-actions" id="qbPager" hidden>
             <button class="btn btn-ghost" id="qbPrevPage" type="button">Previous</button>
             <span class="muted" id="qbPageInfo"></span>
             <button class="btn btn-ghost" id="qbNextPage" type="button">Next</button>
-          </div>
+          </div></article>
+          <article class="card" id="qbRecentCard" hidden><div class="card-head"><h2>Recently viewed</h2></div><div id="qbRecent" class="qb-grid"></div></article>
+          <article class="card" id="qbBookmarksCard" hidden><div class="card-head"><h2>My bookmarks</h2></div><div id="qbBookmarks" class="qb-grid"></div></article>
           <article class="card qb-reader" id="qbReader" hidden>
             <div class="card-head"><h2 id="qbReaderTitle">AI PDF Reader</h2>
               <button class="btn btn-ghost" id="qbReaderClose" type="button">Close</button></div>

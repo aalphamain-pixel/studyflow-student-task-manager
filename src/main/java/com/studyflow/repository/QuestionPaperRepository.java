@@ -25,8 +25,7 @@ public interface QuestionPaperRepository extends JpaRepository<QuestionPaper, Lo
             "and (:subjectCode is null or lower(coalesce(p.subjectCode,'')) like lower(concat('%',:subjectCode,'%'))) " +
             "and (:q is null or lower(p.title) like lower(concat('%',:q,'%')) " +
             "  or lower(p.subject) like lower(concat('%',:q,'%')) " +
-            "  or lower(coalesce(p.subjectCode,'')) like lower(concat('%',:q,'%')) " +
-            "  or lower(coalesce(p.institution,'')) like lower(concat('%',:q,'%')))")
+            "  or lower(coalesce(p.subjectCode,'')) like lower(concat('%',:q,'%')))")
     List<QuestionPaper> search(@Param("status") QuestionPaper.Status status,
                                @Param("q") String q, @Param("level") String level,
                                @Param("classLevel") Integer classLevel,

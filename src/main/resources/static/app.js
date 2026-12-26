@@ -2501,7 +2501,7 @@ async function qbOpenFile(id, download) {
   }
 }
 
-async function loadQbPapers(keepPage) {
+async function loadQbPapers(keepPage, fromSearch) {
   if (!keepPage) qb.page = 0;
   const params = new URLSearchParams();
   params.set('page', qb.page); params.set('size', 12);
@@ -2520,12 +2520,18 @@ async function loadQbPapers(keepPage) {
   qb.totalPages = result.totalPages || 0;
   $('qbPapers').innerHTML = papers.length
     ? papers.map((p) => qbPaperCard(p, false)).join('')
-    : '<p class="muted">No papers found for this search yet — this category is currently unavailable. Upload a real paper below!</p>';
+    : '<p class="muted">No papers found for this search yet — this category is currently unavailable.</p>';
   $('qbPager').hidden = qb.totalPages <= 1;
   $('qbPageInfo').textContent = `Page ${qb.page + 1} of ${Math.max(qb.totalPages, 1)} · ${result.total} papers`;
   $('qbPrevPage').disabled = qb.page <= 0;
   $('qbNextPage').disabled = qb.page + 1 >= qb.totalPages;
-  await loadQbRecentBookmarks();
+  if (fromSearch) {
+    $('qbRecentCard').hidden = true;
+    $('qbBookmarksCard').hidden = true;
+    $('qbResultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else {
+    await loadQbRecentBookmarks();
+  }
 }
 
 async function loadQbRecentBookmarks() {
@@ -2861,7 +2867,7 @@ function bindGenerator() {
 function bindQuestionBank() {
   for (let c = 6; c <= 12; c++) $('qbClass').insertAdjacentHTML('beforeend', `<option value="${c}">Class ${c}</option>`);
   ['qbSearch', 'qbSubjectCode'].forEach((id) => $(id).addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); loadQbPapers().catch((err) => toast(err.message)); }
+    if (e.key === 'Enter') { e.preventDefault(); loadQbPapers(false, true).catch((err) => toast(err.message)); }
   }));
   $('qbUpYear').value = new Date().getFullYear();
   qbApplyLevel();
@@ -2873,7 +2879,7 @@ function bindQuestionBank() {
       qb.level = b.dataset.qbLevel; qbApplyLevel();
       loadQbPapers().catch((e) => toast(e.message));
     }));
-  $('qbSearchBtn').addEventListener('click', () => loadQbPapers().catch((e) => toast(e.message)));
+  $('qbSearchBtn').addEventListener('click', () => loadQbPapers(false, true).catch((e) => toast(e.message)));
   $('qbPrevPage').addEventListener('click', () => { if (qb.page > 0) { qb.page--; loadQbPapers(true).catch((e) => toast(e.message)); } });
   $('qbNextPage').addEventListener('click', () => { if (qb.page + 1 < qb.totalPages) { qb.page++; loadQbPapers(true).catch((e) => toast(e.message)); } });
   $('qbQSearchBtn').addEventListener('click', () => loadQbQuestions().catch((e) => toast(e.message)));

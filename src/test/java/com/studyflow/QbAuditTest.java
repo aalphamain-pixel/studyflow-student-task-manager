@@ -225,4 +225,39 @@ class QbAuditTest {
             assertThat(q.get("source").asText().toLowerCase()).doesNotContain("previous year");
         }
     }
+
+    @Test
+    void subjectSearchDoesNotMatchInstitutionAndRanksExactSubjectFirst() throws Exception {
+        String teacher = register("TEACHER");
+        String student = register("STUDENT");
+        String marker = UUID.randomUUID().toString().substring(0, 6);
+        // Tamil paper first, then English paper whose INSTITUTION contains "Tamil"
+        for (String[] row : new String[][]{
+                {"Tamil", "TN Tamil " + marker},
+                {"English", "TN English " + marker}}) {
+            MockMultipartFile f = new MockMultipartFile("file", row[0] + ".pdf", "application/pdf",
+                    makePdf("Q1. Search ranking " + row[0] + " " + marker + " unique?"));
+            mvc.perform(multipart("/api/question-bank/papers").file(f)
+                            .param("title", row[1])
+                            .param("academicLevel", "SCHOOL").param("classLevel", "10")
+                            .param("subject", row[0]).param("examType", "ANNUAL").param("year", "2017")
+                            .param("board", "Tamil Nadu State Board")
+                            .param("institution", "Tamil Nadu Directorate of Government Examinations")
+                            .header("Authorization", "Bearer " + teacher))
+                    .andExpect(status().isCreated());
+        }
+        MvcResult searchResult = mvc.perform(get("/api/question-bank/papers")
+                        .param("level", "SCHOOL").param("classLevel", "10")
+                        .param("board", "Tamil Nadu State Board").param("q", "Tamil")
+                        .header("Authorization", "Bearer " + student))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode found = json.readTree(searchResult.getResponse().getContentAsString());
+        // Only the Tamil-subject paper from this test (title contains marker check via subject)
+        boolean englishPresent = false;
+        for (JsonNode paper : found.get("papers")) {
+            if (paper.get("title").asText().equals("TN English " + marker)) englishPresent = true;
+        }
+        assertThat(englishPresent).isFalse();
+        assertThat(found.get("papers").get(0).get("subject").asText()).isEqualTo("Tamil");
+    }
 }

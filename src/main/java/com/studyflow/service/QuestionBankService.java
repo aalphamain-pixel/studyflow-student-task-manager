@@ -144,6 +144,17 @@ public class QuestionBankService {
         return toDto(papers.save(p));
     }
 
+    /** Lower is better: exact subject, then subject contains, then title contains. */
+    private static int relevance(QuestionPaper p, String needle) {
+        String subject = p.getSubject() == null ? "" : p.getSubject().toLowerCase();
+        if (subject.equals(needle)) return 0;
+        if (subject.startsWith(needle)) return 1;
+        if (subject.contains(needle)) return 2;
+        String title = p.getTitle() == null ? "" : p.getTitle().toLowerCase();
+        if (title.contains(needle)) return 3;
+        return 4;
+    }
+
     @Transactional(readOnly = true)
     public Dtos.PaperPageDto searchPapers(Long userId, String q, String level, Integer classLevel,
                                           String department, Integer semester, String examType,
@@ -158,6 +169,11 @@ public class QuestionBankService {
         Comparator<QuestionPaper> cmp = "popular".equalsIgnoreCase(sort)
                 ? Comparator.comparingLong((QuestionPaper p) -> p.getDownloadCount() + p.getViewCount()).reversed()
                 : Comparator.comparing(QuestionPaper::getCreatedAt).reversed();
+        String query = blankToNull(q);
+        if (query != null) {
+            String needle = query.toLowerCase();
+            cmp = Comparator.comparingInt((QuestionPaper p) -> relevance(p, needle)).thenComparing(cmp);
+        }
         Set<Long> marked = bookmarkedIds(userId);
         List<QuestionPaper> all = found.stream()
                 .filter(paper -> !Boolean.TRUE.equals(bookmarkedOnly) || marked.contains(paper.getId()))
