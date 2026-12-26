@@ -448,6 +448,12 @@ body.dark .pill.low { background: #12351f; color: #bbf7d0; }
 .ai-output ul { margin: 0 0 .7rem; padding-left: 1.2rem; display: grid; gap: .35rem; }
 .ai-output ul:last-child { margin-bottom: 0; }
 .btn:disabled { opacity: .65; cursor: wait; transform: none; }
+.voice-lang { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; }
+.voice-lang select { min-height: 44px; border-radius: 10px; padding: 0 .5rem; }
+.voice-status { font-size: .92rem; }
+#aiMicBtn.listening { color: #fff; background: #d64545; border-color: #d64545; animation: micPulse 1.2s ease-in-out infinite; }
+@keyframes micPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(214, 69, 69, .45); } 50% { box-shadow: 0 0 0 8px rgba(214, 69, 69, 0); } }
+@media (prefers-reduced-motion: reduce) { #aiMicBtn.listening { animation: none; } }
 
 @media (max-width: 820px) {
   .nav { grid-template-columns: repeat(5, 1fr); }

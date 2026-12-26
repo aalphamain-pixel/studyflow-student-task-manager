@@ -543,10 +543,101 @@ async function askAi() {
     const box = $('aiAnswer');
     box.innerHTML = aiTextHtml(data.answer);
     box.hidden = false;
+    $('aiSpeakActions').hidden = false;
     showAiBadge('aiAskBadge', data.aiPowered);
     lastAiQuestion = question;
     lastAiAnswer = data.answer;
   });
+}
+
+/* Voice: browser Web Speech API (free, no key). Recognition works in
+   Chrome/Android; unsupported browsers get a clear message and typing
+   still works. Answer read-aloud uses speechSynthesis. */
+let aiRecognition = null;
+let aiListening = false;
+
+function setVoiceStatus(text) {
+  const el = $('aiVoiceStatus');
+  el.textContent = text || '';
+  el.hidden = !text;
+}
+
+function setMicListening(on) {
+  aiListening = on;
+  const btn = $('aiMicBtn');
+  btn.classList.toggle('listening', on);
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  $('aiMicLabel').textContent = on ? 'Listening… tap to stop' : 'Speak';
+}
+
+function toggleVoiceInput() {
+  if (aiListening && aiRecognition) { aiRecognition.stop(); return; }
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) {
+    setVoiceStatus('Voice typing is not supported in this browser. Please type your doubt, or open StudyFlow in Chrome.');
+    toast('Voice not supported in this browser. Typing works.');
+    return;
+  }
+  const recognition = new Recognition();
+  aiRecognition = recognition;
+  recognition.lang = $('aiVoiceLang').value || 'en-IN';
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  const box = $('aiQuestion');
+  const before = box.value.trim() ? box.value.trim() + ' ' : '';
+  recognition.onstart = () => {
+    setMicListening(true);
+    setVoiceStatus('Listening… speak now.');
+  };
+  recognition.onresult = (event) => {
+    let transcript = '';
+    for (let i = 0; i < event.results.length; i++) {
+      transcript += event.results[i][0].transcript;
+    }
+    box.value = (before + transcript).slice(0, 1000);
+  };
+  recognition.onerror = (event) => {
+    setMicListening(false);
+    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+      setVoiceStatus('Microphone permission denied. Allow microphone for this site, or type your doubt.');
+    } else if (event.error === 'no-speech') {
+      setVoiceStatus('No voice heard. Tap Speak and try again.');
+    } else if (event.error !== 'aborted') {
+      setVoiceStatus('Voice typing failed (' + event.error + '). Please type your doubt.');
+    }
+  };
+  recognition.onend = () => {
+    setMicListening(false);
+    aiRecognition = null;
+    if (box.value.trim()) setVoiceStatus('Got it. Check your doubt, then tap Ask AI.');
+    box.focus();
+  };
+  try { recognition.start(); } catch (e) {
+    setMicListening(false);
+    setVoiceStatus('Voice typing could not start. Please type your doubt.');
+  }
+}
+
+function speakAiAnswer() {
+  if (!('speechSynthesis' in window)) {
+    toast('Listening is not supported in this browser.');
+    return;
+  }
+  const text = (lastAiAnswer || $('aiAnswer').textContent || '')
+    .replace(/[*#`>]/g, '').trim();
+  if (!text) { toast('Ask a doubt first.'); return; }
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = $('aiVoiceLang').value || 'en-IN';
+  utterance.rate = 0.95;
+  utterance.onend = utterance.onerror = () => { $('aiStopSpeakBtn').hidden = true; };
+  $('aiStopSpeakBtn').hidden = false;
+  window.speechSynthesis.speak(utterance);
+}
+
+function stopSpeaking() {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  $('aiStopSpeakBtn').hidden = true;
 }
 
 async function makeStudyPlan() {
@@ -977,6 +1068,9 @@ function bindEvents() {
   });
 
   $('aiAskBtn').addEventListener('click', askAi);
+  $('aiMicBtn').addEventListener('click', toggleVoiceInput);
+  $('aiSpeakBtn').addEventListener('click', speakAiAnswer);
+  $('aiStopSpeakBtn').addEventListener('click', stopSpeaking);
   $('aiQuestion').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) askAi();
   });
