@@ -315,7 +315,20 @@ function miniItem(task, today) {
     </div>`;
 }
 
+async function loadInsights() {
+  try {
+    const d = await api('/api/insights/me');
+    $('streakBadge').textContent = `Streak ${d.streakDays} day${d.streakDays === 1 ? '' : 's'}`;
+    const subj = (d.subjects || []).map((x) => `<div class="mini-item wrap"><div class="grow"><strong>${escapeHtml(x.subject)}</strong> <small>${x.averagePercent}% · ${escapeHtml(x.level)}</small></div></div>`).join('');
+    const badges = (d.badges || []).map((b) => `<span class="pill ${b.earned ? 'low' : 'medium'}" title="${escapeHtml(b.how)}">${b.earned ? '★ ' : ''}${escapeHtml(b.name)}</span>`).join(' ');
+    $('insightsBox').innerHTML = (subj || '<p class="muted">Add marks in Student tab for weakness analysis.</p>')
+      + `<p class="muted">Pending ${d.pendingTasks} · Overdue ${d.overdueTasks} · Completed ${d.completedTasks} · Mock average ${d.quizAveragePercent}% (${d.quizAttempts} attempts)</p>`
+      + (d.recommendations || []).map((r) => `<div class="mini-item wrap"><div class="grow">${escapeHtml(r)}</div></div>`).join('')
+      + `<div class="row wrap">${badges}</div><p class="muted">${escapeHtml(d.basedOn || '')}</p>`;
+  } catch (e) { $('insightsBox').innerHTML = '<p class="muted">Insights unavailable right now.</p>'; }
+}
 function renderDashboard(today) {
+  loadInsights();
   const d = state.dashboard;
   if (!d) return;
   const cards = [
@@ -1992,6 +2005,20 @@ async function loadAdmin() {
           ${teacher.verified ? 'Unverify' : 'Approve'}</button>
       </div>`).join('')
     : '<p class="muted">No teacher accounts yet.</p>';
+  try {
+    const c = await api('/api/admin/completeness');
+    const fmt = (o) => Object.entries(o || {}).map(([k, v]) => `${k}: ${v}`).join(' · ');
+    $('completenessBox').innerHTML = `<div class="mini-item wrap"><div class="grow"><strong>Total approved papers: ${c.totalApproved}</strong>`
+      + `<div class="muted">Board — ${escapeHtml(fmt(c.byBoard))}</div>`
+      + `<div class="muted">Department — ${escapeHtml(fmt(c.byDepartment))}</div>`
+      + `<div class="muted">Semester — ${escapeHtml(fmt(c.bySemester))}</div>`
+      + `<div class="muted">Class — ${escapeHtml(fmt(c.byClass))}</div>`
+      + `<div class="muted">Year — ${escapeHtml(fmt(c.byYear))}</div>`
+      + `<div class="muted">Regulation — ${escapeHtml(fmt(c.byRegulation))}</div>`
+      + `<div class="muted">Missing source URL: ${c.missingSourceUrl} · Missing subject code: ${c.missingSubjectCode}</div>`
+      + (c.knownLimits || []).map((x) => `<div class="muted">• ${escapeHtml(x)}</div>`).join('')
+      + `</div></div>`;
+  } catch (e) { $('completenessBox').innerHTML = '<p class="muted">Completeness unavailable.</p>'; }
   await loadCollector().catch(() => {});
 }
 
@@ -3055,10 +3082,24 @@ function bindQuestionBank() {
         ${(q.options || []).map((o) => `<label><input type="radio" name="qb-quiz-${q.id}" value="${escapeHtml(o)}" /> ${escapeHtml(o)}</label>`).join('')}
       </article>`).join('');
       $('qbQuizSubmit').hidden = false;
+      startQuizTimer(Number($('qbQuizMinutes').value) || 0);
     } catch (error) { toast(error.message); }
   });
 
+  window.startQuizTimer = function (minutes) {
+    clearInterval(window.qbQuizTimerId);
+    const el = $('qbQuizTimer');
+    if (!minutes) { el.textContent = ''; return; }
+    let left = minutes * 60;
+    const tick = () => {
+      el.textContent = `Time left ${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+      if (left <= 0) { clearInterval(window.qbQuizTimerId); el.textContent = 'Time up — submitting'; $('qbQuizSubmit').click(); }
+      left--;
+    };
+    tick(); window.qbQuizTimerId = setInterval(tick, 1000);
+  };
   $('qbQuizSubmit').addEventListener('click', async () => {
+    clearInterval(window.qbQuizTimerId); $('qbQuizTimer').textContent = '';
     try {
       const answers = qb.quiz.map((q) => {
         const picked = document.querySelector(`input[name="qb-quiz-${q.id}"]:checked`);

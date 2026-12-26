@@ -162,6 +162,7 @@
       <!-- ===== DASHBOARD VIEW ===== -->
       <section class="view active" id="view-dashboard" aria-label="Dashboard">
         <div class="stats-grid" id="statsGrid"></div>
+        <article class="card"><div class="card-head"><h2>My learning insights</h2><span class="badge" id="streakBadge">Streak 0 days</span></div><div id="insightsBox" class="mini-list"><p class="muted">Loading your real marks, tasks and mock results…</p></div></article>
 
         <div class="grid-2">
           <article class="card">
@@ -843,8 +844,9 @@
               <label>Subject (blank = all)<input id="qbQuizSubject" type="text" /></label>
               <label>Difficulty<select id="qbQuizDifficulty"><option value="">All</option><option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option></select></label>
               <label>Questions<input id="qbQuizCount" type="number" min="1" max="50" value="10" /></label>
+              <label>Timer (minutes, 0 = no timer)<input id="qbQuizMinutes" type="number" min="0" max="180" value="10" /></label>
             </div>
-            <div class="portal-form-actions"><button class="btn btn-primary" id="qbQuizStart" type="button">Start mock test</button></div>
+            <div class="portal-form-actions"><button class="btn btn-primary" id="qbQuizStart" type="button">Start mock test</button> <strong id="qbQuizTimer" aria-live="polite"></strong></div>
             <div id="qbQuizBox" class="mini-list"></div>
             <div class="portal-form-actions"><button class="btn btn-primary" id="qbQuizSubmit" type="button" hidden>Submit answers</button></div>
             <div id="qbQuizResult" class="ai-output" hidden></div>
@@ -941,6 +943,7 @@
           <p class="muted">Approve teacher accounts. Unverified teachers see a "pending verification" badge.</p>
           <div id="adminTeachersBox" class="mini-list"></div>
         </article>
+        <article class="card"><div class="card-head"><h2>Question Bank completeness</h2></div><div id="completenessBox" class="mini-list"><p class="muted">Loading counts…</p></div></article>
         <article class="card">
           <div class="card-head"><h2>Automatic Paper Collector</h2></div>
           <p class="muted">Discover genuine previous-year papers from official sources (CBSE, TN State Board, Anna University, ICSE/ISC), download into staging, verify, then approve import. Nothing enters the Question Bank without your approval. Specimen/AI papers are never labelled as official previous-year papers.</p>
