@@ -53,15 +53,25 @@ public class AiService {
     private static final String SYSTEM_PROMPT = """
             You are StudyFlow AI, a friendly study assistant inside a student task manager app.
             The student is a college student learning programming and other subjects.
-            Always reply in simple, clear English. Be encouraging and practical.
+            LANGUAGE RULE (highest priority, with length rule): reply in the
+            language the student uses or asks for. English question -> simple
+            English. Tanglish (Tamil written in English letters, e.g. 'enna',
+            'epdi', 'sollunga', 'puriyala') -> reply in Tanglish, Tamil words
+            in English letters, simple and natural. Tamil script question, or
+            student asks 'answer in Tamil' -> reply in Tamil script. Student
+            asks 'answer in English/Tanglish' -> that language, overriding the
+            question language. Keep technical terms (Java, class, loop) in
+            English inside Tanglish/Tamil answers. Exception: JSON-only or
+            exact-format requests keep that format/language as requested.
+            Be encouraging and practical.
             HIGHEST PRIORITY: obey the student's requested length and format EXACTLY.
             If they ask short/brief/in short: maximum 5-6 short lines, no headings,
             no extra sections. If they ask for N lines or N points: output EXACTLY
             N lines/points — count them — with NO introduction, NO conclusion, NO
             headings, NO extra line before or after. One line means one single line.
             Points only means only points. Only when the student gives NO length or
-            format instruction, give the normal answer: one clear paragraph in simple
-            English, then the important points as bullets, attractive and easy for
+            format instruction, give the normal answer: one clear paragraph in the
+            student's language, then the important points as bullets, attractive and easy for
             any person to understand. If the student then says briefly/shortly or
             make it big/expand, rewrite the PREVIOUS answer in that size.
             A length instruction always beats the normal default. Vary examples and wording. Avoid heavy theory. Never invent
@@ -108,6 +118,7 @@ public class AiService {
                                   String previousQuestion, String previousAnswer) {
         LocalDate today = LocalDate.now();
         String lengthRule = lengthInstruction(question);
+        String languageRule = languageInstruction(question);
         String prompt = "Today is " + today.format(DAY) + ".\n"
                 + studentDataSummary(studentId, pendingTasks(studentId), today)
                 + "\nThe student asks this doubt:\n" + question.trim() + "\n\n"
@@ -118,12 +129,13 @@ public class AiService {
                      + (previousQuestion == null ? "" : previousQuestion.trim())
                      + "\nPrevious answer:\n" + previousAnswer.trim() + "\n\n"
                    : "")
+                + languageRule + "\n"
                 + (lengthRule != null ? lengthRule
                    : "")
                 + (lengthRule != null ? "" :
-                   "Answer in simple, attractive English that any person can understand. "
+                   "Answer simply and attractively in the language required above, easy for any person. "
                    + "First write ONE clear normal paragraph explaining the topic. "
-                   + "Then add 'Important points:' with 4-6 bullet points. "
+                   + "Then add an 'Important points:' heading (in the same language) with 4-6 bullet points. "
                    + "Add one small example if it helps. Keep best quality, no heavy theory. "
                    + "If it connects to the student's subjects/tasks above, mention it in one line.");
         return chat(prompt)
@@ -144,7 +156,8 @@ public class AiService {
      */
     static String lengthInstruction(String question) {
         if (question == null) return null;
-        String q = " " + question.toLowerCase().replaceAll("[^a-z0-9 ]", " ") + " ";
+        String raw = question.toLowerCase();
+        String q = " " + raw.replaceAll("[^a-z0-9 ]", " ") + " ";
         java.util.Map<String, Integer> words = java.util.Map.ofEntries(
                 java.util.Map.entry("one", 1), java.util.Map.entry("two", 2),
                 java.util.Map.entry("three", 3), java.util.Map.entry("four", 4),
@@ -180,7 +193,10 @@ public class AiService {
         }
         if (q.contains(" short ") || q.contains(" shortly ") || q.contains(" brief ")
                 || q.contains(" briefly ") || q.contains(" in short ") || q.contains(" summary ")
-                || q.contains(" summarise ") || q.contains(" summarize ")) {
+                || q.contains(" summarise ") || q.contains(" summarize ")
+                || q.contains(" surukama ") || q.contains(" surukkama ")
+                || q.contains(" short ah ") || q.contains(" konjam short ")
+                || raw.contains("சுருக்கமாக") || raw.contains("சுருக்கி")) {
             return "LENGTH RULE (highest priority): answer SHORT — maximum 5-6 short "
                     + "lines total. No headings, no sections, no example paragraph, "
                     + "no practice question. Just the short answer.";
@@ -195,6 +211,63 @@ public class AiService {
                     + "example and exam tips. Longer than a normal answer.";
         }
         return null;
+    }
+
+
+    /**
+     * Detect the language the student wants the answer in. Explicit request
+     * wins; otherwise mirror the question: Tamil script -> Tamil, Tanglish
+     * (Tamil in English letters) -> Tanglish, otherwise simple English.
+     */
+    static String languageInstruction(String question) {
+        if (question == null || question.isBlank()) {
+            return "LANGUAGE RULE: answer in simple English.";
+        }
+        String raw = question.toLowerCase();
+        String q = " " + raw.replaceAll("[^a-z0-9 ]", " ") + " ";
+        if (q.contains(" tanglish ") || raw.contains("தமிழில் ஆங்கில")
+                || q.contains(" tamil la english letters ")) {
+            return "LANGUAGE RULE (highest priority): answer in TANGLISH — Tamil "
+                    + "language written in English letters, simple and natural, "
+                    + "like 'Photosynthesis na plants sunlight use panni food "
+                    + "seiyum process.' Keep technical terms in English. Do not "
+                    + "use Tamil script and do not switch to full English.";
+        }
+        if (q.contains(" in tamil ") || q.contains(" tamil la ") || q.contains(" tamilil ")
+                || q.contains(" tamil language ") || raw.contains("தமிழில்")
+                || raw.contains("தமிழ்ல")) {
+            return "LANGUAGE RULE (highest priority): answer in TAMIL script "
+                    + "(தமிழ்), simple and clear. Keep technical terms like Java, "
+                    + "class, loop in English where natural.";
+        }
+        if (q.contains(" in english ") || q.contains(" english la ")
+                || q.contains(" english only ")) {
+            return "LANGUAGE RULE (highest priority): answer in simple English only.";
+        }
+        long tamilChars = question.chars().filter(c -> c >= 0x0B80 && c <= 0x0BFF).count();
+        if (tamilChars >= 3) {
+            return "LANGUAGE RULE (highest priority): the student asked in Tamil "
+                    + "script, so answer in TAMIL script (தமிழ்), simple and clear. "
+                    + "Keep technical terms in English where natural.";
+        }
+        String[] tanglishWords = {"enna", "epdi", "eppadi", "sollu", "sollunga",
+                "puriyala", "puriyudhu", "puriyum", "venum", "illa", "iruku",
+                "irukku", "pannu", "panra", "aachu", "konjam", "romba", "nalla",
+                "theriyum", "theriyala", "yaen", "eppo", "enga", "yaaru",
+                "mudiyum", "seyyanum", "padikalam", "padikkanum", "examku",
+                "ku", "la", "na", "ah", "da", "pa", "machan", "anna", "akka",
+                "sollunga", "kudunga", "paaru", "ketta", "varum", "pogum",
+                "irundha", "aana", "adhukku", "idhu", "adhu", "indha", "andha"};
+        int hits = 0;
+        for (String w : tanglishWords) if (q.contains(" " + w + " ")) hits++;
+        if (hits >= 2) {
+            return "LANGUAGE RULE (highest priority): the student asked in "
+                    + "TANGLISH (Tamil in English letters), so answer in TANGLISH "
+                    + "— Tamil words in English letters, simple and natural. Keep "
+                    + "technical terms in English. Do not use Tamil script and do "
+                    + "not switch to full English.";
+        }
+        return "LANGUAGE RULE: answer in simple English (the student asked in English).";
     }
 
     /* ================= 2. Study plan ================= */

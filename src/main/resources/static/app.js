@@ -555,6 +555,10 @@ async function askAi() {
    still works. Answer read-aloud uses speechSynthesis. */
 let aiRecognition = null;
 let aiListening = false;
+let aiVoiceWanted = false;      // true until user taps stop / long silence
+let aiVoiceSilenceTimer = null;
+let aiVoiceBase = '';           // text already in box before speaking
+let aiVoiceFinal = '';          // finalised speech, kept across restarts
 
 function setVoiceStatus(text) {
   const el = $('aiVoiceStatus');
@@ -570,8 +574,24 @@ function setMicListening(on) {
   $('aiMicLabel').textContent = on ? 'Listening… tap to stop' : 'Speak';
 }
 
+function armVoiceSilenceTimer() {
+  clearTimeout(aiVoiceSilenceTimer);
+  // Keep listening through normal pauses; stop only after ~15s of silence.
+  aiVoiceSilenceTimer = setTimeout(() => {
+    if (!aiVoiceWanted) return;
+    aiVoiceWanted = false;
+    if (aiRecognition) { try { aiRecognition.stop(); } catch (e) { /* already stopped */ } }
+    setVoiceStatus('Stopped after silence. Check your doubt, then tap Ask AI — or tap Speak to continue.');
+  }, 15000);
+}
+
 function toggleVoiceInput() {
-  if (aiListening && aiRecognition) { aiRecognition.stop(); return; }
+  if (aiVoiceWanted && aiRecognition) {
+    aiVoiceWanted = false;
+    clearTimeout(aiVoiceSilenceTimer);
+    try { aiRecognition.stop(); } catch (e) { /* already stopped */ }
+    return;
+  }
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Recognition) {
     setVoiceStatus('Voice typing is not supported in this browser. Please type your doubt, or open StudyFlow in Chrome.');
@@ -582,37 +602,55 @@ function toggleVoiceInput() {
   aiRecognition = recognition;
   recognition.lang = $('aiVoiceLang').value || 'en-IN';
   recognition.interimResults = true;
-  recognition.continuous = false;
+  recognition.continuous = true;   // do not stop after first pause
+  recognition.maxAlternatives = 1;
   const box = $('aiQuestion');
-  const before = box.value.trim() ? box.value.trim() + ' ' : '';
+  aiVoiceBase = box.value.trim() ? box.value.trim() + ' ' : '';
+  aiVoiceFinal = '';
+  aiVoiceWanted = true;
   recognition.onstart = () => {
     setMicListening(true);
-    setVoiceStatus('Listening… speak now.');
+    setVoiceStatus('Listening… speak now. Small pauses are okay — tap Speak again when finished.');
+    armVoiceSilenceTimer();
   };
   recognition.onresult = (event) => {
-    let transcript = '';
-    for (let i = 0; i < event.results.length; i++) {
-      transcript += event.results[i][0].transcript;
+    let interim = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const text = event.results[i][0].transcript;
+      if (event.results[i].isFinal) aiVoiceFinal += text;
+      else interim += text;
     }
-    box.value = (before + transcript).slice(0, 1000);
+    box.value = (aiVoiceBase + aiVoiceFinal + interim).slice(0, 1000);
+    armVoiceSilenceTimer();   // speech heard: restart the 15s silence window
   };
   recognition.onerror = (event) => {
-    setMicListening(false);
-    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+    if (event.error === 'not-allowed' || event.error === 'service-not-allowed'
+        || event.error === 'audio-capture') {
+      aiVoiceWanted = false;
+      clearTimeout(aiVoiceSilenceTimer);
+      setMicListening(false);
       setVoiceStatus('Microphone permission denied. Allow microphone for this site, or type your doubt.');
-    } else if (event.error === 'no-speech') {
-      setVoiceStatus('No voice heard. Tap Speak and try again.');
-    } else if (event.error !== 'aborted') {
-      setVoiceStatus('Voice typing failed (' + event.error + '). Please type your doubt.');
     }
+    // 'no-speech' / 'aborted' / 'network': browser ends the session, but
+    // onend below restarts it while the user still wants to speak.
   };
   recognition.onend = () => {
+    if (aiVoiceWanted) {
+      // Browser stopped after a pause — restart and keep the transcript.
+      setTimeout(() => {
+        if (!aiVoiceWanted) return;
+        try { recognition.start(); } catch (e) { /* next onend retries */ }
+      }, 250);
+      return;
+    }
+    clearTimeout(aiVoiceSilenceTimer);
     setMicListening(false);
     aiRecognition = null;
     if (box.value.trim()) setVoiceStatus('Got it. Check your doubt, then tap Ask AI.');
     box.focus();
   };
   try { recognition.start(); } catch (e) {
+    aiVoiceWanted = false;
     setMicListening(false);
     setVoiceStatus('Voice typing could not start. Please type your doubt.');
   }
