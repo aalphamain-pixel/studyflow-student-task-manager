@@ -119,6 +119,7 @@ public class AiService {
         LocalDate today = LocalDate.now();
         String lengthRule = lengthInstruction(question);
         String languageRule = languageInstruction(question);
+        String diagramRule = diagramInstruction(question);
         String prompt = "Today is " + today.format(DAY) + ".\n"
                 + studentDataSummary(studentId, pendingTasks(studentId), today)
                 + "\nThe student asks this doubt:\n" + question.trim() + "\n\n"
@@ -130,6 +131,7 @@ public class AiService {
                      + "\nPrevious answer:\n" + previousAnswer.trim() + "\n\n"
                    : "")
                 + languageRule + "\n"
+                + (diagramRule != null ? diagramRule + "\n" : "")
                 + (lengthRule != null ? lengthRule
                    : "")
                 + (lengthRule != null ? "" :
@@ -270,6 +272,122 @@ public class AiService {
         return "LANGUAGE RULE: answer in simple English (the student asked in English).";
     }
 
+    /**
+     * Picturized explanation: when the student asks for a picture/diagram,
+     * the AI includes a simple text (ASCII) diagram in a code block. This is
+     * honest diagram text — StudyFlow does not generate image files.
+     */
+    static String diagramInstruction(String question) {
+        if (question == null || question.isBlank()) return null;
+        String raw = question.toLowerCase();
+        String q = " " + raw.replaceAll("[^a-z0-9 ]", " ") + " ";
+        boolean wants = q.contains(" diagram ") || q.contains(" picture ")
+                || q.contains(" picturized ") || q.contains(" picturised ")
+                || q.contains(" flowchart ") || q.contains(" flow chart ")
+                || q.contains(" draw ") || q.contains(" drawing ")
+                || q.contains(" chart ") || q.contains(" visually ")
+                || q.contains(" padam ") || q.contains(" varai ")
+                || q.contains(" varanju ") || raw.contains("படம்")
+                || raw.contains("வரைபடம்") || raw.contains("வரைந்து");
+        if (!wants) return null;
+        return "DIAGRAM RULE: the student wants a picturized explanation. "
+                + "Include ONE simple text diagram inside a triple-backtick code "
+                + "block, using boxes like [ Sunlight ] and arrows like --> or | "
+                + "and v, with short labels, so the flow is easy to see. Keep the "
+                + "diagram small (about 5-10 lines, narrow enough for a phone). "
+                + "Then explain the diagram in simple words below it. This is a "
+                + "text diagram, not a generated image — do not claim you created "
+                + "an image file. If the student also gave an exact line/word "
+                + "limit, the length rule wins and the diagram must fit inside it.";
+    }
+
+    /* ================= 1b. Explain a photo ================= */
+
+    static final int MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+    static final int MAX_IMAGE_PER_DAY = 10;
+    private final java.util.Map<String, Integer> imageCounts =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** True only for real PNG/JPEG/WebP bytes matching the declared type. */
+    static boolean isSupportedImage(byte[] data, String mimeType) {
+        if (data == null || data.length < 12 || mimeType == null) return false;
+        String mime = mimeType.toLowerCase().trim();
+        boolean png = (data[0] & 0xFF) == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G';
+        boolean jpeg = (data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xD8 && (data[2] & 0xFF) == 0xFF;
+        boolean webp = data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
+                && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P';
+        return (png && mime.equals("image/png"))
+                || (jpeg && (mime.equals("image/jpeg") || mime.equals("image/jpg")))
+                || (webp && mime.equals("image/webp"));
+    }
+
+    /**
+     * Explain an uploaded photo with Gemini vision (inlineData, same route
+     * as OCR). The photo is sent to the AI for this answer only — it is not
+     * stored in the database. Capped per user per day to protect quota.
+     */
+    public Dtos.AiAskResponse explainImage(Long studentId, byte[] data,
+                                           String mimeType, String question) {
+        if (data == null || data.length == 0) {
+            throw new com.studyflow.exception.ApiExceptions.BadRequest(
+                    "Please choose a photo first.");
+        }
+        if (data.length > MAX_IMAGE_BYTES) {
+            throw new com.studyflow.exception.ApiExceptions.BadRequest(
+                    "Photo is too large. Please upload a photo under 5 MB.");
+        }
+        if (!isSupportedImage(data, mimeType)) {
+            throw new com.studyflow.exception.ApiExceptions.BadRequest(
+                    "Only PNG, JPG or WebP photos are supported.");
+        }
+        String q = question == null ? "" : question.trim();
+        if (q.length() > 1000) q = q.substring(0, 1000);
+        if (!isConfigured()) {
+            return new Dtos.AiAskResponse(
+                    "Photo explanation needs the Gemini AI service, which is not "
+                    + "configured on the server right now. Please type your doubt "
+                    + "instead, or try again later.", false);
+        }
+        String key = studentId + "|" + LocalDate.now();
+        int now = imageCounts.merge(key, 1, Integer::sum);
+        if (now > MAX_IMAGE_PER_DAY) {
+            imageCounts.merge(key, -1, Integer::sum);
+            return new Dtos.AiAskResponse(
+                    "You have used today's photo explanation limit ("
+                    + MAX_IMAGE_PER_DAY + " photos per day, to protect the AI "
+                    + "quota). Please type your doubt, or try a photo tomorrow.", false);
+        }
+        String lengthRule = lengthInstruction(q);
+        String diagramRule = diagramInstruction(q);
+        String prompt = "The student uploaded this photo for study help.\n"
+                + (q.isBlank()
+                   ? "Explain what is in the photo simply and clearly: read any "
+                     + "text/question in it, say what it means, and if it is a "
+                     + "problem or question, solve it step by step.\n"
+                   : "The student asks about the photo: " + q + "\n"
+                     + "Answer using what is actually visible in the photo. If "
+                     + "the photo has a question/problem, solve it step by step.\n")
+                + "Do not invent text or details you cannot see; if part is "
+                + "unreadable, say so honestly.\n"
+                + languageInstruction(q) + "\n"
+                + (diagramRule != null ? diagramRule + "\n" : "")
+                + (lengthRule != null ? lengthRule
+                   : "First one clear normal paragraph, then 'Important points:' "
+                     + "with 4-6 bullet points. Simple, attractive, easy for any person.");
+        OcrResult result = geminiVision(prompt, data, mimeType.toLowerCase().trim(),
+                0.7, 4096, true, "photo explain");
+        if (result.hasText()) {
+            return new Dtos.AiAskResponse(result.text(), true);
+        }
+        String diag = result.diagnostic() == null ? "" : result.diagnostic();
+        String hint = diag.contains("429")
+                ? "The AI quota/rate limit may be reached — please try again after some time."
+                : "Please try again, or type your doubt instead.";
+        return new Dtos.AiAskResponse(
+                "The AI could not explain this photo right now. " + hint
+                + (diag.isBlank() ? "" : "\n(" + diag + ")"), false);
+    }
+
     /* ================= 2. Study plan ================= */
 
     public Dtos.AiStudyPlanResponse studyPlan(Long studentId, LocalDate examDate, Integer hoursPerDay) {
@@ -349,21 +467,39 @@ public class AiService {
     public OcrResult ocrDocument(byte[] data, String mimeType) {
         if (!isConfigured()) return new OcrResult(null, "Gemini AI is not configured on the server");
         if (data == null || data.length == 0) return new OcrResult(null, "the stored file is empty");
+        return geminiVision(
+                "Extract only the exam instructions and questions from this scanned paper, "
+                + "exactly as printed, keeping question numbers and marks. "
+                + "No answers or explanations. Mark unreadable parts [unreadable].",
+                data, mimeType == null ? "application/pdf" : mimeType,
+                0, 16384, false, "OCR");
+    }
+
+    /**
+     * One Gemini vision call (inlineData). Used by OCR (temperature 0,
+     * exact extraction) and photo explanation (temperature 0.7, with the
+     * study-assistant system prompt). Always logs HTTP status; empty
+     * responses log finishReason/promptFeedback for diagnosis.
+     */
+    private OcrResult geminiVision(String prompt, byte[] data, String mimeType,
+                                   double temperature, int maxOutputTokens,
+                                   boolean includeSystem, String label) {
         try {
             String url = "https://generativelanguage.googleapis.com/v1beta/models/"
                     + model + ":generateContent";
             ObjectNode body = json.createObjectNode();
+            if (includeSystem) {
+                body.putObject("systemInstruction").putArray("parts")
+                        .addObject().put("text", SYSTEM_PROMPT);
+            }
             ArrayNode parts = body.putArray("contents").addObject().putArray("parts");
-            parts.addObject().put("text",
-                    "Extract only the exam instructions and questions from this scanned paper, "
-                    + "exactly as printed, keeping question numbers and marks. "
-                    + "No answers or explanations. Mark unreadable parts [unreadable].");
+            parts.addObject().put("text", prompt);
             ObjectNode inline = parts.addObject().putObject("inlineData");
-            inline.put("mimeType", mimeType == null ? "application/pdf" : mimeType);
+            inline.put("mimeType", mimeType);
             inline.put("data", java.util.Base64.getEncoder().encodeToString(data));
             ObjectNode gen = body.putObject("generationConfig");
-            gen.put("maxOutputTokens", 16384);
-            gen.put("temperature", 0);
+            gen.put("maxOutputTokens", maxOutputTokens);
+            gen.put("temperature", temperature);
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(120))
                     .header("Content-Type", "application/json")
@@ -372,8 +508,8 @@ public class AiService {
                     .build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             String respBody = response.body() == null ? "" : response.body();
-            log.info("Gemini OCR HTTP {} model={} bytes={} responseChars={}",
-                    response.statusCode(), model, data.length, respBody.length());
+            log.info("Gemini {} HTTP {} model={} bytes={} responseChars={}",
+                    label, response.statusCode(), model, data.length, respBody.length());
             if (response.statusCode() != 200) {
                 String detail = "";
                 try {
@@ -382,7 +518,7 @@ public class AiService {
                 } catch (Exception ignored) { }
                 if (detail.isBlank()) detail = respBody.replaceAll("\\s+", " ");
                 detail = detail.substring(0, Math.min(220, detail.length()));
-                log.warn("Gemini OCR HTTP {} model={} err={}", response.statusCode(), model, detail);
+                log.warn("Gemini {} HTTP {} model={} err={}", label, response.statusCode(), model, detail);
                 String hint = response.statusCode() == 429 ? " (AI quota/rate limit reached)" : "";
                 return new OcrResult(null, "AI service returned HTTP " + response.statusCode() + hint
                         + (detail.isBlank() ? "" : ": " + detail));
@@ -404,17 +540,17 @@ public class AiService {
             String diag = "empty AI response (HTTP 200, candidates=" + candidates
                     + ", finishReason=" + (finish.isBlank() ? "none" : finish)
                     + (block.isBlank() ? "" : ", blockReason=" + block) + ")";
-            log.warn("Gemini OCR {}", diag);
+            log.warn("Gemini {} {}", label, diag);
             return new OcrResult(null, diag);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            log.warn("Gemini OCR interrupted");
-            return new OcrResult(null, "OCR request was interrupted");
+            log.warn("Gemini {} interrupted", label);
+            return new OcrResult(null, label + " request was interrupted");
         } catch (Exception e) {
             String msg = e.getMessage() == null ? "" : e.getMessage().replaceAll("\\s+", " ");
             msg = msg.substring(0, Math.min(160, msg.length()));
-            log.warn("Gemini OCR failed ({}) {}", e.getClass().getSimpleName(), msg);
-            return new OcrResult(null, "OCR request failed (" + e.getClass().getSimpleName()
+            log.warn("Gemini {} failed ({}) {}", label, e.getClass().getSimpleName(), msg);
+            return new OcrResult(null, label + " request failed (" + e.getClass().getSimpleName()
                     + (msg.isBlank() ? "" : ": " + msg) + ")");
         }
     }

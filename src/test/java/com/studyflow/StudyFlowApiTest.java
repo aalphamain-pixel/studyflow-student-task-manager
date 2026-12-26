@@ -302,6 +302,27 @@ class StudyFlowApiTest {
                         .content("{\"question\":\"  \"}"))
                 .andExpect(status().isBadRequest());
 
+        // Photo explain: anonymous 401, fake image 400, real PNG without
+        // a Gemini key -> friendly aiPowered=false message, never a crash
+        byte[] png = new byte[16];
+        png[0] = (byte) 0x89; png[1] = 'P'; png[2] = 'N'; png[3] = 'G';
+        mvc.perform(multipart("/api/ai/explain-image")
+                        .file(new MockMultipartFile("file", "photo.png", "image/png", png)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(multipart("/api/ai/explain-image")
+                        .file(new MockMultipartFile("file", "photo.png", "image/png",
+                                "not an image".getBytes()))
+                        .header("Authorization", auth))
+                .andExpect(status().isBadRequest());
+        mvc.perform(multipart("/api/ai/explain-image")
+                        .file(new MockMultipartFile("file", "photo.png", "image/png", png))
+                        .param("question", "Explain this photo shortly")
+                        .header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiPowered").value(false))
+                .andExpect(jsonPath("$.answer").value(
+                        org.hamcrest.Matchers.containsString("Gemini")));
+
         // Study plan: rule-based day-by-day plan using the real tasks
         mvc.perform(post("/api/ai/study-plan").header("Authorization", auth)
                         .contentType(MediaType.APPLICATION_JSON)

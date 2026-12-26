@@ -491,6 +491,17 @@ function switchView(view) {
 // AI text is plain/markdown-ish. Escape HTML first (never trust AI output),
 // then add simple formatting: **bold**, bullet lines and paragraphs.
 function aiTextHtml(text) {
+  // Diagram code blocks (``` ... ```) render as a picture-style box.
+  const parts = String(text || '').split(/```(?:\w+)?\n?/);
+  return parts.map((part, i) => {
+    if (i % 2 === 1) {
+      return '<pre class="ai-diagram" aria-label="Diagram">' + escapeHtml(part.replace(/\n$/, '')) + '</pre>';
+    }
+    return aiTextHtmlPlain(part);
+  }).join('');
+}
+
+function aiTextHtmlPlain(text) {
   return escapeHtml(text)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .split(/\n{2,}/)
@@ -527,27 +538,86 @@ function showAiBadge(id, aiPowered) {
 
 let lastAiQuestion = '';
 let lastAiAnswer = '';
+let aiPhotoFile = null;
+
+function setAiPhoto(file) {
+  aiPhotoFile = file || null;
+  const preview = $('aiPhotoPreview');
+  if (!aiPhotoFile) {
+    preview.hidden = true;
+    $('aiPhotoInput').value = '';
+    return;
+  }
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(aiPhotoFile.type)) {
+    toast('Only PNG, JPG or WebP photos are supported.');
+    aiPhotoFile = null;
+    preview.hidden = true;
+    $('aiPhotoInput').value = '';
+    return;
+  }
+  if (aiPhotoFile.size > 5 * 1024 * 1024) {
+    toast('Photo is too large. Please choose a photo under 5 MB.');
+    aiPhotoFile = null;
+    preview.hidden = true;
+    $('aiPhotoInput').value = '';
+    return;
+  }
+  $('aiPhotoImg').src = URL.createObjectURL(aiPhotoFile);
+  $('aiPhotoName').textContent = aiPhotoFile.name
+    + ' — tap Ask AI and the AI will explain this photo. '
+    + 'You can also type a question about it (optional).';
+  preview.hidden = false;
+}
 
 async function askAi() {
   const question = $('aiQuestion').value.trim();
-  if (!question) {
-    toast('Please type your doubt first.');
+  if (!question && !aiPhotoFile) {
+    toast('Please type your doubt, or upload a photo.');
     $('aiQuestion').focus();
     return;
   }
-  await withAiLoading($('aiAskBtn'), 'Thinking…', async () => {
-    const data = await api('/api/ai/ask', {
-      method: 'POST',
-      body: JSON.stringify({ question, previousQuestion: lastAiQuestion || null, previousAnswer: lastAiAnswer || null })
-    });
+  await withAiLoading($('aiAskBtn'), aiPhotoFile ? 'Reading photo…' : 'Thinking…', async () => {
+    let data;
+    if (aiPhotoFile) {
+      const form = new FormData();
+      form.append('file', aiPhotoFile);
+      if (question) form.append('question', question);
+      const response = await fetch('/api/ai/explain-image', {
+        method: 'POST',
+        headers: state.token ? { Authorization: `Bearer ${state.token}` } : {},
+        body: form
+      });
+      data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Photo explanation failed. Please try again.');
+    } else {
+      data = await api('/api/ai/ask', {
+        method: 'POST',
+        body: JSON.stringify({ question, previousQuestion: lastAiQuestion || null, previousAnswer: lastAiAnswer || null })
+      });
+    }
     const box = $('aiAnswer');
     box.innerHTML = aiTextHtml(data.answer);
     box.hidden = false;
     $('aiSpeakActions').hidden = false;
     showAiBadge('aiAskBadge', data.aiPowered);
-    lastAiQuestion = question;
+    lastAiQuestion = question || 'Explain this photo';
     lastAiAnswer = data.answer;
   });
+}
+
+function askAiWithDiagram() {
+  const box = $('aiQuestion');
+  const question = box.value.trim();
+  if (!question && !aiPhotoFile) {
+    toast('Type your doubt first, then tap Show diagram.');
+    box.focus();
+    return;
+  }
+  if (!/diagram|picture|flowchart|draw/i.test(question)) {
+    box.value = (question ? question + ' ' : '')
+      + 'Explain with a simple diagram picture.';
+  }
+  askAi();
 }
 
 /* Voice: browser Web Speech API (free, no key). Recognition works in
@@ -662,6 +732,7 @@ function speakAiAnswer() {
     return;
   }
   const text = (lastAiAnswer || $('aiAnswer').textContent || '')
+    .replace(/```[\s\S]*?```/g, ' ')   // do not read the text diagram aloud
     .replace(/[*#`>]/g, '').trim();
   if (!text) { toast('Ask a doubt first.'); return; }
   window.speechSynthesis.cancel();
@@ -1106,6 +1177,10 @@ function bindEvents() {
   });
 
   $('aiAskBtn').addEventListener('click', askAi);
+  $('aiPhotoBtn').addEventListener('click', () => $('aiPhotoInput').click());
+  $('aiPhotoInput').addEventListener('change', (e) => setAiPhoto(e.target.files[0] || null));
+  $('aiPhotoRemoveBtn').addEventListener('click', () => setAiPhoto(null));
+  $('aiDiagramBtn').addEventListener('click', askAiWithDiagram);
   $('aiMicBtn').addEventListener('click', toggleVoiceInput);
   $('aiSpeakBtn').addEventListener('click', speakAiAnswer);
   $('aiStopSpeakBtn').addEventListener('click', stopSpeaking);

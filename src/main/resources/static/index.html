@@ -316,7 +316,7 @@
             <h2>AI Study Assistant</h2>
             <span class="badge" id="aiAskBadge" hidden>AI</span>
           </div>
-          <p class="muted">Ask any study doubt. The AI answers in simple English.</p>
+          <p class="muted">Ask any study doubt, speak it, or upload a photo — the AI explains in English, Tanglish or Tamil, as you ask. Ask for a diagram to see a simple picture-style explanation.</p>
           <label>Your doubt
             <textarea id="aiQuestion" rows="3" maxlength="1000"
               placeholder=""></textarea>
@@ -327,12 +327,28 @@
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
               <span id="aiMicLabel">Speak</span>
             </button>
+            <button class="btn btn-ghost" id="aiPhotoBtn" type="button" aria-label="Upload a photo for the AI to explain">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+              Upload photo
+            </button>
+            <input id="aiPhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+            <button class="btn btn-ghost" id="aiDiagramBtn" type="button" aria-label="Explain with a simple diagram">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="6" x="8" y="2" rx="1"/><rect width="8" height="6" x="2" y="16" rx="1"/><rect width="8" height="6" x="14" y="16" rx="1"/><path d="M12 8v4"/><path d="M6 16v-2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2"/></svg>
+              Show diagram
+            </button>
             <label class="voice-lang">Voice
               <select id="aiVoiceLang" aria-label="Voice language">
                 <option value="en-IN" selected>English</option>
                 <option value="ta-IN">Tamil</option>
               </select>
             </label>
+          </div>
+          <div class="ai-photo-preview" id="aiPhotoPreview" hidden>
+            <img id="aiPhotoImg" alt="Photo you selected for the AI to explain" />
+            <div>
+              <p class="muted" id="aiPhotoName"></p>
+              <button class="btn btn-ghost" id="aiPhotoRemoveBtn" type="button">Remove photo</button>
+            </div>
           </div>
           <p class="muted voice-status" id="aiVoiceStatus" role="status" aria-live="polite" hidden></p>
           <div class="ai-output" id="aiAnswer" hidden></div>
@@ -954,15 +970,16 @@
   <!-- ============ MOBILE BOTTOM NAV ============ -->
   <nav class="bottom-nav" id="bottomNav" aria-label="Mobile navigation" hidden>
     <button type="button" data-bottom-view="dashboard"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span>Home</button>
-    <button type="button" data-bottom-view="tasks"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></span>Tasks</button>
     <button type="button" data-bottom-view="student" id="bottomStudent" hidden><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.5"/><path d="M22 10v6"/></svg></span>Student</button>
     <button type="button" data-bottom-view="teacher" id="bottomTeacher" hidden><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="12" x="3" y="3" rx="2"/><path d="M12 15v3"/><path d="M8 21h8"/><path d="m7 9 3 3 5-5"/></svg></span>Teacher</button>
     <button type="button" data-bottom-view="admin" id="bottomAdmin" hidden><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>Admin</button>
+    <button type="button" data-bottom-view="questionbank"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>Papers</button>
     <button type="button" data-bottom-view="ai"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></span>AI</button>
     <button type="button" id="bottomMoreBtn"><span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></span>More</button>
   </nav>
   <div class="more-sheet-backdrop" id="moreBackdrop" hidden>
     <div class="more-sheet" role="dialog" aria-label="More options">
+      <button type="button" data-more-view="tasks"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg> All tasks</button>
       <button type="button" data-more-view="questionbank"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg> Question Bank &amp; Papers</button>
       <button type="button" data-more-view="calendar"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg> Calendar</button>
       <button type="button" data-more-view="progress"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 15v3"/><path d="M12 10v8"/><path d="M17 6v12"/></svg> Progress</button>
