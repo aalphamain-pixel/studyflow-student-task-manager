@@ -71,7 +71,7 @@
         <p class="form-error" id="resetError" role="alert"></p>
         <button class="btn btn-primary btn-block" type="submit">Set new password</button>
       </form>
-      <p class="hint auth-hint">Your data is private and secure.</p>
+      <p class="hint auth-hint">Your data is private and secure. <button class="link-btn" type="button" id="privacyBtn">Privacy policy</button></p>
     </div>
   </div>
 
@@ -344,6 +344,7 @@
               </select>
             </label>
           </div>
+          <p class="muted">Voice works in English and Tamil. Tanglish is text only — type your doubt in Tanglish and the AI answers in Tanglish.</p>
           <div class="ai-photo-preview" id="aiPhotoPreview" hidden>
             <img id="aiPhotoImg" alt="Photo you selected for the AI to explain" />
             <div>
@@ -431,7 +432,7 @@
             <span class="badge" id="cgpaBadge">CGPA —</span>
           </div>
           <p class="muted">Add your subject marks. Semester GPA and CGPA are calculated automatically
-            (90%+ = 10 points, 80%+ = 9, 70%+ = 8, 60%+ = 7, 50%+ = 6, 40%+ = 5), weighted by credits.</p>
+            (90%+ = 10 points, 80%+ = 9, 70%+ = 8, 60%+ = 7, 50%+ = 6, 40%+ = 5, below 40% = 0 points), weighted by credits.</p>
           <form id="markForm" class="portal-form">
             <input type="hidden" id="markId" />
             <label>Subject
@@ -858,7 +859,7 @@
         <div class="qb-pane" id="qb-pane-ai" hidden>
           <article class="card ai-card">
             <div class="card-head"><h2>AI Exam Preparation</h2><span class="badge" id="qbAiBadge" hidden>AI</span></div>
-            <p class="muted">AI reads uploaded PDF papers (tap AI Read on any paper), uses real question-bank data, and explains questions in simple English. Scanned/image PDFs can be read with AI OCR Read in the paper reader (Gemini vision, up to 5 OCR attempts per user per day, PDF up to 5 MB; success is shown only when text extraction actually succeeds — otherwise the paper stays saved and downloadable). More doubt help in the <button class="link-btn" type="button" data-goto="ai">AI Assistant</button>.</p>
+            <p class="muted">AI reads uploaded PDF papers (tap AI Read on any paper), uses real question-bank data, and explains questions in simple English. Scanned papers: tap AI OCR Read in the paper reader and the AI will try to read the text for you (up to 5 tries per day, PDF up to 5 MB). If it cannot read the paper, the paper stays saved and you can still download it. More doubt help in the <button class="link-btn" type="button" data-goto="ai">AI Assistant</button>.</p>
             <div class="form-grid">
               <label>Subject *<input id="qbAiSubject" type="text" maxlength="100" placeholder="" /></label>
               <label>Topic<input id="qbAiTopic" type="text" maxlength="500" placeholder="" /></label>
@@ -946,7 +947,7 @@
         <article class="card"><div class="card-head"><h2>Question Bank completeness</h2></div><div id="completenessBox" class="mini-list"><p class="muted">Loading counts…</p></div></article>
         <article class="card">
           <div class="card-head"><h2>Fix paper details</h2></div>
-          <p class="muted">Admin only. Load a paper by ID, correct its title, subject, board, class, department, semester, year or regulation, then save. The PDF file itself does not change. For the mislabeled paper, load ID 90002 and change title and subject to Social Science.</p>
+          <p class="muted">Admin only. Load a paper by ID, correct its title, subject, board, class, department, semester, year or regulation, then save. The PDF file itself does not change.</p>
           <div class="row wrap">
             <label>Paper ID <input id="adminFixId" type="number" min="1" /></label>
             <button class="primary-btn" type="button" id="adminFixLoadBtn">Load paper</button>
@@ -1111,6 +1112,16 @@
         <button class="btn btn-ghost" id="confirmCancel" type="button">Keep it</button>
         <button class="btn btn-danger" id="confirmDelete" type="button">Yes, delete</button>
       </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="privacyBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="privacyTitle">
+      <div class="card-head"><h2 id="privacyTitle">Privacy policy</h2>
+      <button class="icon-btn" id="closePrivacy" type="button" aria-label="Close">✕</button></div>
+      <p class="muted">Your tasks, marks, documents and uploads belong to your account only. Other students cannot open them. Teachers see only their own classes and the students in them. The admin can approve teachers and manage question papers.</p>
+      <p class="muted">Passwords are stored safely hashed, never shown. AI questions are sent to the AI service to get your answer; do not type passwords or private secrets into the AI. Question papers uploaded by teachers/admin are shared with all users.</p>
+      <p class="muted">You can delete your own tasks, marks and documents anytime. For account or data removal, contact the admin.</p>
     </div>
   </div>
 

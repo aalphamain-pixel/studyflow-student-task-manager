@@ -1179,6 +1179,8 @@ function bindEvents() {
 
   $('manageSubjectsBtn').addEventListener('click', openSubjectsModal);
   $('closeSubjects').addEventListener('click', () => { $('subjectsBackdrop').hidden = true; });
+  const privacyBtn = $('privacyBtn'); if (privacyBtn) privacyBtn.addEventListener('click', () => { $('privacyBackdrop').hidden = false; });
+  const closePrivacy = $('closePrivacy'); if (closePrivacy) closePrivacy.addEventListener('click', () => { $('privacyBackdrop').hidden = true; });
   $('subjectForm').addEventListener('submit', handleSubjectSubmit);
   $('cancelSubjectEdit').addEventListener('click', resetSubjectForm);
 
@@ -1364,7 +1366,7 @@ function bindEvents() {
     }
   });
 
-  [$('modalBackdrop'), $('confirmBackdrop'), $('subjectsBackdrop')].forEach((backdrop) => {
+  [$('modalBackdrop'), $('confirmBackdrop'), $('subjectsBackdrop'), $('privacyBackdrop')].forEach((backdrop) => {
     backdrop.addEventListener('click', (event) => {
       if (event.target === backdrop) backdrop.hidden = true;
     });
