@@ -62,7 +62,9 @@ public interface QuestionPaperRepository extends JpaRepository<QuestionPaper, Lo
             "and (:examType is null or p.examType = :examType) " +
             "and (:year is null or p.year = :year) " +
             "and (:subject is null or lower(p.subject) = lower(:subject)) " +
-            "and (:department is null or lower(p.department) = lower(:department)) " +
+            "and (:department is null or lower(coalesce(p.department,'')) like lower(concat('%',:department,'%'))) " +
+            "and (:sessionA is null or lower(p.title) like lower(concat('%',:sessionA,'%')) " +
+            "  or lower(p.title) like lower(concat('%',:sessionB,'%'))) " +
             "and (:board is null or lower(coalesce(p.board,'')) = lower(:board)) " +
             "and (:subjectCode is null or lower(coalesce(p.subjectCode,'')) like lower(concat('%',:subjectCode,'%'))) " +
             "and (:q is null or lower(p.title) like lower(concat('%',:q,'%')) " +
@@ -76,5 +78,6 @@ public interface QuestionPaperRepository extends JpaRepository<QuestionPaper, Lo
                                @Param("examType") String examType,
                                @Param("year") Integer year,
                                @Param("subject") String subject, @Param("board") String board,
-                               @Param("subjectCode") String subjectCode);
+                               @Param("subjectCode") String subjectCode,
+                               @Param("sessionA") String sessionA, @Param("sessionB") String sessionB);
 }

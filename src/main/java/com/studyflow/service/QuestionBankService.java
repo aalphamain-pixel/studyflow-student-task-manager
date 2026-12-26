@@ -144,6 +144,17 @@ public class QuestionBankService {
         return toDto(papers.save(p));
     }
 
+    /** Session dropdown -> title words. APR_MAY matches Apr/April/May titles,
+     *  NOV_DEC matches Nov/November/Dec/December titles; anything else = no filter. */
+    static String[] sessionPattern(String session) {
+        if (session == null) return new String[]{null, null};
+        return switch (session.trim().toUpperCase()) {
+            case "APR_MAY" -> new String[]{"apr", "may"};
+            case "NOV_DEC" -> new String[]{"nov", "dec"};
+            default -> new String[]{null, null};
+        };
+    }
+
     /** Lower is better: exact subject, then subject contains, then title contains. */
     private static int relevance(QuestionPaperRepository.PaperSummary p, String needle) {
         String subject = p.getSubject() == null ? "" : p.getSubject().toLowerCase();
@@ -159,13 +170,15 @@ public class QuestionBankService {
     public Dtos.PaperPageDto searchPapers(Long userId, String q, String level, Integer classLevel,
                                           String department, Integer semester, String examType,
                                           Integer year, String subject, String sort, Boolean bookmarkedOnly,
-                                          String board, Integer page, Integer size, String subjectCode) {
+                                          String board, Integer page, Integer size, String subjectCode,
+                                          String session) {
         auth.requireStudent(userId);
+        String[] sess = sessionPattern(session);
         List<QuestionPaperRepository.PaperSummary> found = papers.search(QuestionPaper.Status.APPROVED,
                 blankToNull(q), level == null ? null : normLevel(level), classLevel,
                 blankToNull(department), semester,
                 examType == null ? null : examType.trim().toUpperCase(), year, blankToNull(subject),
-                blankToNull(board), blankToNull(subjectCode));
+                blankToNull(board), blankToNull(subjectCode), sess[0], sess[1]);
         Comparator<QuestionPaperRepository.PaperSummary> cmp = "popular".equalsIgnoreCase(sort)
                 ? Comparator.comparingLong((QuestionPaperRepository.PaperSummary p) -> p.getDownloadCount() + p.getViewCount()).reversed()
                 : Comparator.comparing(QuestionPaperRepository.PaperSummary::getCreatedAt).reversed();
@@ -578,7 +591,7 @@ public class QuestionBankService {
         List<Map.Entry<String, Long>> top = topicCounts.entrySet().stream()
                 .sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(10).toList();
         long paperCount = papers.search(QuestionPaper.Status.APPROVED, null, null, null, null,
-                null, null, null, req.subject().trim(), null, null).size();
+                null, null, null, req.subject().trim(), null, null, null, null).size();
         String stats = "Subject: " + req.subject() + ". Approved papers in bank: " + paperCount
                 + ". Approved questions: " + pool.size() + ". Topic frequency: "
                 + (top.isEmpty() ? "no topic data yet" : top.stream()

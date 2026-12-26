@@ -2589,6 +2589,10 @@ async function loadQbPapers(keepPage, fromSearch) {
   } else if (qb.level === 'COLLEGE') {
     const code = $('qbSubjectCode').value.trim();
     if (code) params.set('subjectCode', code);
+    if ($('qbDepartment').value) params.set('department', $('qbDepartment').value);
+    if ($('qbSemester').value) params.set('semester', $('qbSemester').value);
+    if ($('qbYear').value) params.set('year', $('qbYear').value);
+    if ($('qbSession').value) params.set('session', $('qbSession').value);
   }
   const result = await api(`/api/question-bank/papers?${params}`);
   const papers = result.papers || [];
@@ -2941,6 +2945,9 @@ function bindGenerator() {
 
 function bindQuestionBank() {
   for (let c = 10; c <= 12; c++) $('qbClass').insertAdjacentHTML('beforeend', `<option value="${c}">Class ${c}</option>`);
+  for (let s = 1; s <= 8; s++) $('qbSemester').insertAdjacentHTML('beforeend', `<option value="${s}">Semester ${s}</option>`);
+  for (let y = new Date().getFullYear(); y >= new Date().getFullYear() - 10; y--)
+    $('qbYear').insertAdjacentHTML('beforeend', `<option value="${y}">${y}</option>`);
   ['qbSearch', 'qbSubjectCode'].forEach((id) => $(id).addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); loadQbPapers(false, true).catch((err) => toast(err.message)); }
   }));

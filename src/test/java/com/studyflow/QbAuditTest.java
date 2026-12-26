@@ -260,4 +260,42 @@ class QbAuditTest {
         assertThat(englishPresent).isFalse();
         assertThat(found.get("papers").get(0).get("subject").asText()).isEqualTo("Tamil");
     }
+
+    @Test
+    void collegeDepartmentSemesterYearSessionFilters() throws Exception {
+        String teacher = register("TEACHER");
+        String student = register("STUDENT");
+        String subj = "CollegeFilt" + UUID.randomUUID().toString().substring(0, 6);
+        // CSE sem 5 Nov/Dec 2024 and ECE sem 3 Apr/May 2023, same subject
+        String[][] rows = {
+            {"CSE", "5", "2024", subj + " Nov/Dec 2024"},
+            {"ECE", "3", "2023", subj + " April/May 2023"}};
+        for (String[] r : rows) {
+            MockMultipartFile f = new MockMultipartFile("file", "c.pdf", "application/pdf",
+                    makePdf("Q1. College filter unique question " + r[3] + "?"));
+            mvc.perform(multipart("/api/question-bank/papers").file(f)
+                            .param("title", r[3]).param("academicLevel", "COLLEGE")
+                            .param("department", r[0]).param("semester", r[1])
+                            .param("subject", subj).param("examType", "UNIVERSITY").param("year", r[2])
+                            .header("Authorization", "Bearer " + teacher))
+                    .andExpect(status().isCreated());
+        }
+        String base = "/api/question-bank/papers?level=COLLEGE&subject=" + subj;
+        assertThat(getJson(student, base).get("total").asLong()).isEqualTo(2); // blank filters = all
+        assertThat(getJson(student, base + "&department=CSE").get("total").asLong()).isEqualTo(1);
+        assertThat(getJson(student, base + "&department=MECH").get("total").asLong()).isEqualTo(0);
+        assertThat(getJson(student, base + "&semester=3").get("total").asLong()).isEqualTo(1);
+        assertThat(getJson(student, base + "&year=2024").get("total").asLong()).isEqualTo(1);
+        assertThat(getJson(student, base + "&session=NOV_DEC").get("papers").get(0)
+                .get("title").asText()).contains("Nov/Dec");
+        assertThat(getJson(student, base + "&session=APR_MAY").get("papers").get(0)
+                .get("title").asText()).contains("April/May");
+        // Session combines with subject-title q, and with dept/sem/year together
+        assertThat(getJson(student, "/api/question-bank/papers?level=COLLEGE&q=" + subj
+                + "&session=NOV_DEC").get("total").asLong()).isEqualTo(1);
+        assertThat(getJson(student, base + "&department=CSE&semester=5&year=2024&session=NOV_DEC")
+                .get("total").asLong()).isEqualTo(1);
+        assertThat(getJson(student, base + "&department=CSE&session=APR_MAY")
+                .get("total").asLong()).isEqualTo(0);
+    }
 }
