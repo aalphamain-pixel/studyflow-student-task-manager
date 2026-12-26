@@ -316,6 +316,8 @@ function miniItem(task, today) {
 }
 
 async function loadInsights() {
+  if (!state.token) return;
+  $('insightsBox').innerHTML = '<p class="muted">Loading your real marks, tasks and mock results…</p>';
   try {
     const d = await api('/api/insights/me');
     $('streakBadge').textContent = `Streak ${d.streakDays} day${d.streakDays === 1 ? '' : 's'}`;
@@ -558,6 +560,8 @@ function setAiPhoto(file) {
   const preview = $('aiPhotoPreview');
   if (!aiPhotoFile) {
     preview.hidden = true;
+    $('aiPhotoImg').hidden = true;
+    $('aiPhotoImg').removeAttribute('src');
     $('aiPhotoInput').value = '';
     return;
   }
@@ -565,6 +569,8 @@ function setAiPhoto(file) {
     toast('Only PNG, JPG or WebP photos are supported.');
     aiPhotoFile = null;
     preview.hidden = true;
+    $('aiPhotoImg').hidden = true;
+    $('aiPhotoImg').removeAttribute('src');
     $('aiPhotoInput').value = '';
     return;
   }
@@ -572,10 +578,13 @@ function setAiPhoto(file) {
     toast('Photo is too large. Please choose a photo under 5 MB.');
     aiPhotoFile = null;
     preview.hidden = true;
+    $('aiPhotoImg').hidden = true;
+    $('aiPhotoImg').removeAttribute('src');
     $('aiPhotoInput').value = '';
     return;
   }
   $('aiPhotoImg').src = URL.createObjectURL(aiPhotoFile);
+  $('aiPhotoImg').hidden = false;
   $('aiPhotoName').textContent = aiPhotoFile.name
     + ' — tap Ask AI and the AI will explain this photo. '
     + 'You can also type a question about it (optional).';

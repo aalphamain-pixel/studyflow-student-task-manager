@@ -162,7 +162,7 @@
       <!-- ===== DASHBOARD VIEW ===== -->
       <section class="view active" id="view-dashboard" aria-label="Dashboard">
         <div class="stats-grid" id="statsGrid"></div>
-        <article class="card"><div class="card-head"><h2>My learning insights</h2><span class="badge" id="streakBadge">Streak 0 days</span></div><div id="insightsBox" class="mini-list"><p class="muted">Loading your real marks, tasks and mock results…</p></div></article>
+        <article class="card"><div class="card-head"><h2>My learning insights</h2> <span class="badge" id="streakBadge">Streak 0 days</span></div><div id="insightsBox" class="mini-list"></div></article>
 
         <div class="grid-2">
           <article class="card">
@@ -291,7 +291,7 @@
                 <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
                 <circle class="ring-fill" id="ringFill" cx="60" cy="60" r="52"></circle>
               </svg>
-              <div class="ring-label"><strong id="ringPercent">0%</strong><span>completed</span></div>
+              <div class="ring-label"><strong id="ringPercent">0%</strong> <span>completed</span></div>
             </div>
             <p class="muted" id="ringMessage"></p>
           </article>
@@ -346,7 +346,7 @@
           </div>
           <p class="muted">Voice works in English and Tamil. Tanglish is text only — type your doubt in Tanglish and the AI answers in Tanglish.</p>
           <div class="ai-photo-preview" id="aiPhotoPreview" hidden>
-            <img id="aiPhotoImg" alt="Photo you selected for the AI to explain" />
+            <img id="aiPhotoImg" alt="Photo you selected for the AI to explain" hidden />
             <div>
               <p class="muted" id="aiPhotoName"></p>
               <button class="btn btn-ghost" id="aiPhotoRemoveBtn" type="button">Remove photo</button>
@@ -432,7 +432,7 @@
             <span class="badge" id="cgpaBadge">CGPA —</span>
           </div>
           <p class="muted">Add your subject marks. Semester GPA and CGPA are calculated automatically
-            (90%+ = 10 points, 80%+ = 9, 70%+ = 8, 60%+ = 7, 50%+ = 6, 40%+ = 5, below 40% = 0 points), weighted by credits.</p>
+            (90%+ = 10 points, 80%+ = 9, 70%+ = 8, 60%+ = 7, 50%+ = 6, 40%+ = 5, below 40% = 0 points), weighted by credits. This is the default scale — if you save your own university grading rules below, your custom rules are used instead.</p>
           <form id="markForm" class="portal-form">
             <input type="hidden" id="markId" />
             <label>Subject
@@ -944,7 +944,7 @@
           <p class="muted">Approve teacher accounts. Unverified teachers see a "pending verification" badge.</p>
           <div id="adminTeachersBox" class="mini-list"></div>
         </article>
-        <article class="card"><div class="card-head"><h2>Question Bank completeness</h2></div><div id="completenessBox" class="mini-list"><p class="muted">Loading counts…</p></div></article>
+        <article class="card"><div class="card-head"><h2>Question Bank completeness</h2></div><div id="completenessBox" class="mini-list"></div></article>
         <article class="card">
           <div class="card-head"><h2>Fix paper details</h2></div>
           <p class="muted">Admin only. Load a paper by ID, correct its title, subject, board, class, department, semester, year or regulation, then save. The PDF file itself does not change.</p>
