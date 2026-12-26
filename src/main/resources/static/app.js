@@ -2590,6 +2590,10 @@ async function loadQbHistory() {
 async function loadQuestionBank() {
   const role = (state.student && state.student.role) || 'STUDENT';
   $('qbAdminTab').hidden = role !== 'ADMIN';
+  const canUploadPapers = role === 'TEACHER' || role === 'ADMIN';
+  $('qbUploadCard').hidden = !canUploadPapers;
+  $('qbMineTab').hidden = !canUploadPapers;
+  if (!canUploadPapers && qb.tab === 'mine') qb.tab = 'papers';
   if (qb.tab === 'papers') await loadQbPapers();
   if (qb.tab === 'questions') await loadQbQuestions();
   if (qb.tab === 'mine') await loadQbMine();
@@ -3074,6 +3078,7 @@ function bindQuestionBank() {
     if (generate) {
       qbShowTab('papers');
       try {
+        toast('Opening paper and generating practice…');
         await qbOpenReader(generate.dataset.qbGenerate);
         $('qbReaderGenerate').click();
       } catch (error) { toast(error.message); }

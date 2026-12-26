@@ -196,19 +196,22 @@ class Section2QuestionBankTest {
         String admin = adminToken();
         String subject = "Sec2Mod" + UUID.randomUUID().toString().substring(0, 8);
 
-        // Teacher upload verified/approved; student upload pending + hidden.
+        // Teacher uploads verified/approved; student upload forbidden (403).
         long teacherPaper = uploadPaper(teacher, subject, 2025, makePdf(
                 "Q1. Explain normalization and normal forms in database design.\n"
                         + "Q2. Discuss normalization with a database example again."));
-        long studentPaper = uploadPaper(student, subject, 2024, makePdf(
+        mvc.perform(multipart("/api/question-bank/papers")
+                        .file(new MockMultipartFile("file", "s.pdf", "application/pdf",
+                                makePdf("Q1. Student attempt.")))
+                        .param("academicLevel", "COLLEGE").param("subject", subject)
+                        .param("examType", "UNIVERSITY").param("year", "2024")
+                        .header("Authorization", "Bearer " + student))
+                .andExpect(status().isForbidden());
+        long studentPaper = uploadPaper(teacher, subject, 2024, makePdf(
                 "Q1. Explain normalization and database design normal forms."));
 
         JsonNode visible = getJson(other, "/api/question-bank/papers?subject=" + subject).get("papers");
-        assertThat(ids(visible)).containsExactly(teacherPaper);
-        // Student cannot bookmark the hidden pending paper of... own is allowed, other's is 404.
-        mvc.perform(post("/api/question-bank/papers/" + studentPaper + "/bookmark")
-                        .header("Authorization", "Bearer " + other))
-                .andExpect(status().isNotFound());
+        assertThat(ids(visible)).containsExactlyInAnyOrder(teacherPaper, studentPaper);
         // Non-admin cannot moderate.
         mvc.perform(put("/api/question-bank/admin/papers/" + studentPaper)
                         .header("Authorization", "Bearer " + teacher)

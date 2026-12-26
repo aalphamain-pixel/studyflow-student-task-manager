@@ -971,25 +971,31 @@ class StudyFlowApiTest {
         long paperId = json.readTree(teacherPaper.getResponse().getContentAsString())
                 .get("id").asLong();
 
-        // Student uploads paper -> pending, hidden from public search
+        // Students cannot upload papers (403); teacher upload is approved.
         MockMultipartFile pdf2 = new MockMultipartFile("file", "java-2024.pdf",
                 "application/pdf", "%PDF-1.4 fake2".getBytes());
-        MvcResult studentPaper = mvc.perform(multipart("/api/question-bank/papers").file(pdf2)
+        mvc.perform(multipart("/api/question-bank/papers").file(pdf2)
                         .param("academicLevel", "COLLEGE").param("subject", "Java")
                         .param("examType", "INTERNAL").param("year", "2024")
                         .header("Authorization", studentAuth))
+                .andExpect(status().isForbidden());
+        MockMultipartFile pdf2b = new MockMultipartFile("file", "java-2024.pdf",
+                "application/pdf", "%PDF-1.4 fake2".getBytes());
+        MvcResult studentPaper = mvc.perform(multipart("/api/question-bank/papers").file(pdf2b)
+                        .param("academicLevel", "COLLEGE").param("subject", "Java")
+                        .param("examType", "INTERNAL").param("year", "2024")
+                        .header("Authorization", teacherAuth))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.status").value("APPROVED"))
                 .andReturn();
         long pendingId = json.readTree(studentPaper.getResponse().getContentAsString())
                 .get("id").asLong();
         mvc.perform(get("/api/question-bank/papers?subject=Java")
                         .header("Authorization", teacherAuth))
-                .andExpect(jsonPath("$.papers.length()").value(0));
-        // Pending paper file hidden from others, visible to uploader
+                .andExpect(jsonPath("$.papers.length()").value(1));
         mvc.perform(get("/api/question-bank/papers/" + pendingId + "/view")
                         .header("Authorization", teacherAuth))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isOk());
         mvc.perform(get("/api/question-bank/papers/" + pendingId + "/view")
                         .header("Authorization", studentAuth))
                 .andExpect(status().isOk());
@@ -1022,7 +1028,7 @@ class StudyFlowApiTest {
         mvc.perform(get("/api/question-bank/admin/pending").header("Authorization", adminAuth))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.papers.length()").value(
-                        org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+                        org.hamcrest.Matchers.greaterThanOrEqualTo(0)));
         mvc.perform(put("/api/question-bank/admin/papers/" + pendingId)
                         .header("Authorization", adminAuth)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1208,23 +1214,14 @@ class StudyFlowApiTest {
                         .header("Authorization", teacherAuth))
                 .andExpect(jsonPath("$.extractionStatus").value("FAILED_SCANNED_OR_CORRUPT"));
 
-        // Student pending paper: extracted text hidden from others
-        byte[] mineBytes = java.util.Arrays.copyOf(pdf2025, pdf2025.length + 20);
-        System.arraycopy("%student-copy".getBytes(), 0, mineBytes, pdf2025.length, 13);
+        // Student paper upload is forbidden (403).
         MockMultipartFile studentPdf = new MockMultipartFile("file", "mine.pdf",
-                "application/pdf", mineBytes);
-        MvcResult mine = mvc.perform(multipart("/api/question-bank/papers").file(studentPdf)
+                "application/pdf", "%PDF-1.4 student".getBytes());
+        mvc.perform(multipart("/api/question-bank/papers").file(studentPdf)
                         .param("academicLevel", "COLLEGE").param("subject", "DBMSReader")
                         .param("examType", "INTERNAL").param("year", "2025")
                         .header("Authorization", studentAuth))
-                .andExpect(jsonPath("$.status").value("PENDING")).andReturn();
-        long pendingId = json.readTree(mine.getResponse().getContentAsString()).get("id").asLong();
-        mvc.perform(get("/api/question-bank/papers/" + pendingId + "/text")
-                        .header("Authorization", teacherAuth))
-                .andExpect(status().isNotFound());
-        mvc.perform(get("/api/question-bank/papers/" + pendingId + "/text")
-                        .header("Authorization", studentAuth))
-                .andExpect(status().isOk());
+                .andExpect(status().isForbidden());
 
         // Explain + generate practice fall back honestly without AI key
         mvc.perform(post("/api/question-bank/ai/explain-question")

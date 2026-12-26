@@ -27,8 +27,9 @@ import java.util.stream.Collectors;
 
 /**
  * Question Bank & Previous Year Papers.
- * Papers/questions: teacher+admin uploads are verified & approved instantly;
- * student contributions stay PENDING until an admin approves them.
+ * Papers: only teacher+admin can upload (verified & approved instantly);
+ * students can view/download/AI-read but uploading returns 403.
+ * Practice questions: student contributions stay PENDING until admin approval.
  * Files live as BLOBs in the database, so they survive restarts/redeploys.
  */
 @Service
@@ -77,6 +78,9 @@ public class QuestionBankService {
                                      String subject, String subjectCode, String examType, Integer year,
                                      String board, String sourceUrl, String regulation) {
         Student user = auth.requireStudent(userId);
+        if (user.getRole() == Student.Role.STUDENT) {
+            throw new ApiExceptions.Forbidden("Only teachers and admin can upload question papers.");
+        }
         if (file == null || file.isEmpty()) throw new ApiExceptions.BadRequest("Please choose a PDF or image file.");
         if (file.getSize() > MAX_FILE) throw new ApiExceptions.BadRequest("File is too large. Please upload under 10 MB.");
         String type = file.getContentType() == null ? "" : file.getContentType().toLowerCase();

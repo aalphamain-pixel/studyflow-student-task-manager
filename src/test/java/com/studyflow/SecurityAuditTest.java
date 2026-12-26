@@ -203,20 +203,22 @@ class SecurityAuditTest {
                         .header("Authorization", bearer(t1)))
                 .andExpect(status().is4xxClientError());
 
-        // Pending student paper hidden from other students (file + text)
+        // Student paper upload forbidden; teacher paper visible to students
         JsonNode s2 = register(email("up2"), "STUDENT");
         MockMultipartFile pdf = new MockMultipartFile("file", "paper.pdf", "application/pdf", "%PDF-1.4 hello".getBytes());
-        MvcResult up2 = mvc.perform(multipart("/api/question-bank/papers").file(pdf)
+        mvc.perform(multipart("/api/question-bank/papers").file(pdf)
                         .param("title", "Pending secret paper").param("academicLevel", "COLLEGE").param("subject", "DBMS")
-                        .header("Authorization", bearer(t1)))
+                        .header("Authorization", bearer(s2.get("token").asText())))
+                .andExpect(status().isForbidden());
+        MockMultipartFile pdf2 = new MockMultipartFile("file", "paper.pdf", "application/pdf", "%PDF-1.4 hello".getBytes());
+        MvcResult up2 = mvc.perform(multipart("/api/question-bank/papers").file(pdf2)
+                        .param("title", "Pending secret paper").param("academicLevel", "COLLEGE").param("subject", "DBMS")
+                        .header("Authorization", bearer(tt)))
                 .andExpect(status().isCreated()).andReturn();
         long pid = json.readTree(up2.getResponse().getContentAsString()).get("id").asLong();
         mvc.perform(get("/api/question-bank/papers/" + pid + "/download").header("Authorization", bearer(s2.get("token").asText())))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isOk());
         mvc.perform(get("/api/question-bank/papers/" + pid + "/text").header("Authorization", bearer(s2.get("token").asText())))
-                .andExpect(status().isNotFound());
-        MvcResult list = mvc.perform(get("/api/question-bank/papers?q=Pending").header("Authorization", bearer(s2.get("token").asText())))
-                .andExpect(status().isOk()).andReturn();
-        assertThat(list.getResponse().getContentAsString()).doesNotContain("Pending secret paper");
+                .andExpect(status().isOk());
     }
 }

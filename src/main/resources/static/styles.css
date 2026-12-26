@@ -624,15 +624,20 @@ body.dark .qb-hero { background: linear-gradient(135deg, rgba(124,58,237,.28), r
 .qb-simple-search input, .qb-simple-search select { min-height: 52px; font-size: 16px; padding: .8rem 1rem; }
 .qb-search-btn { min-height: 52px; font-size: 1.05rem; padding: .8rem 1.6rem; }
 @media (max-width: 640px) { .qb-search-btn { width: 100%; } }
-.qb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; margin: 1rem 0; }
+.qb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 1rem; margin: 1rem 0; min-width: 0; }
 .qb-paper-card { cursor: pointer; border-radius: 18px; padding: 1rem; color: #fff; position: relative; overflow: hidden;
-  box-shadow: 0 12px 28px rgba(0,0,0,.18); display: grid; gap: .45rem; align-content: start; }
+  box-shadow: 0 12px 28px rgba(0,0,0,.18); display: grid; gap: .45rem; align-content: start;
+  min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
 .qb-paper-card::after { content: "📄"; position: absolute; right: .6rem; top: .4rem; font-size: 2rem; opacity: .35; }
-.qb-paper-card h3 { margin: 0; font-size: 1.05rem; padding-right: 2.2rem; }
-.qb-paper-card .qb-meta { font-size: .85rem; opacity: .92; }
+.qb-paper-card h3 { margin: 0; font-size: 1.05rem; padding-right: 2.2rem; color: #fff;
+  text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; word-break: break-word; }
+.qb-paper-card .qb-meta { font-size: .85rem; opacity: .96; color: #fff; min-width: 0;
+  overflow-wrap: anywhere; word-break: break-word; }
+.qb-paper-card .qb-meta a { color: #fff; text-decoration: underline; overflow-wrap: anywhere; word-break: break-all; }
 .qb-paper-card .qb-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .4rem; }
 .qb-paper-card .qb-actions button { border: 0; border-radius: 999px; padding: .5rem .95rem;
-  font-weight: 800; cursor: pointer; min-height: 40px; background: rgba(255,255,255,.92); color: #1f2430; }
+  font-weight: 800; cursor: pointer; min-height: 40px; background: rgba(255,255,255,.92); color: #1f2430;
+  max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .qb-paper-card .qb-actions button.qb-del { background: rgba(0,0,0,.28); color: #fff; }
 .qb-badge { display: inline-block; font-size: .72rem; font-weight: 850; border-radius: 999px;
   padding: .18rem .55rem; background: rgba(255,255,255,.9); color: #166534; }
