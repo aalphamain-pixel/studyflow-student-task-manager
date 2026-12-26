@@ -2593,6 +2593,7 @@ async function loadQbPapers(keepPage, fromSearch) {
     if ($('qbSemester').value) params.set('semester', $('qbSemester').value);
     if ($('qbYear').value) params.set('year', $('qbYear').value);
     if ($('qbSession').value) params.set('session', $('qbSession').value);
+    if ($('qbRegulation').value) params.set('regulation', $('qbRegulation').value);
   }
   const result = await api(`/api/question-bank/papers?${params}`);
   const papers = result.papers || [];

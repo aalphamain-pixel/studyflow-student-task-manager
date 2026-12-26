@@ -66,7 +66,9 @@ public interface QuestionPaperRepository extends JpaRepository<QuestionPaper, Lo
             "and (:sessionA is null or lower(p.title) like lower(concat('%',:sessionA,'%')) " +
             "  or lower(p.title) like lower(concat('%',:sessionB,'%'))) " +
             "and (:board is null or lower(coalesce(p.board,'')) = lower(:board)) " +
-            "and (:subjectCode is null or lower(coalesce(p.subjectCode,'')) like lower(concat('%',:subjectCode,'%'))) " +
+            "and (:regulation is null or lower(coalesce(p.regulation,'')) like lower(concat('%',:regulation,'%'))) " +
+            "and (:subjectCode is null or lower(coalesce(p.subjectCode,'')) like lower(concat('%',:subjectCode,'%')) " +
+            "  or lower(p.title) like lower(concat('%',:subjectCode,'%'))) " +
             "and (:q is null or lower(p.title) like lower(concat('%',:q,'%')) " +
             "  or lower(p.subject) like lower(concat('%',:q,'%')) " +
             "  or lower(coalesce(p.subjectCode,'')) like lower(concat('%',:q,'%')))")
@@ -79,5 +81,6 @@ public interface QuestionPaperRepository extends JpaRepository<QuestionPaper, Lo
                                @Param("year") Integer year,
                                @Param("subject") String subject, @Param("board") String board,
                                @Param("subjectCode") String subjectCode,
-                               @Param("sessionA") String sessionA, @Param("sessionB") String sessionB);
+                               @Param("sessionA") String sessionA, @Param("sessionB") String sessionB,
+                               @Param("regulation") String regulation);
 }
