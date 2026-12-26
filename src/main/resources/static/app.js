@@ -2075,7 +2075,7 @@ async function loadAdmin() {
       + `<div class="muted">Class — ${escapeHtml(fmt(c.byClass))}</div>`
       + `<div class="muted">Year — ${escapeHtml(fmt(c.byYear))}</div>`
       + `<div class="muted">Regulation — ${escapeHtml(fmt(c.byRegulation))}</div>`
-      + `<div class="muted">Missing source URL: ${c.missingSourceUrl} · Missing subject code: ${c.missingSubjectCode}</div>`
+      + `<div class="muted">Missing source URL: ${c.missingSourceUrl} · Missing subject code: ${c.missingSubjectCode} · Duplicate-title groups: ${c.duplicateTitleGroups ?? '-'} · Unclassified college: ${c.unclassified ?? '-'} · Checked: ${(c.lastVerificationAt || '').slice(0, 10)}</div>`
       + (c.backupStatus ? `<div class="muted">Backup: ${c.backupStatus.historyCount} record(s)`
         + (c.backupStatus.latestAt ? ` · latest ${escapeHtml(c.backupStatus.latestType || '')} ${escapeHtml(c.backupStatus.latestAt.slice(0, 10))}` : ' · no backup recorded yet')
         + (c.backupStatus.lastManualExportAt ? ` · last download ${escapeHtml(c.backupStatus.lastManualExportAt.slice(0, 10))}` : ' · no manual download yet')

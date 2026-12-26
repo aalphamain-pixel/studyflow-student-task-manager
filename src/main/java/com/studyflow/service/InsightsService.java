@@ -126,6 +126,15 @@ public class InsightsService {
         out.put("byRegulation", countBy(all, p -> p.getRegulation() == null ? "(none)" : p.getRegulation()));
         out.put("missingSourceUrl", all.stream().filter(p -> p.getSourceUrl() == null || p.getSourceUrl().isBlank()).count());
         out.put("missingSubjectCode", all.stream().filter(p -> p.getSubjectCode() == null || p.getSubjectCode().isBlank()).count());
+        // Quality counts: duplicate titles (review only, may be different sessions),
+        // unclassified college papers, and when this check ran.
+        Map<String, Long> titles = all.stream().collect(Collectors.groupingBy(
+                p -> p.getTitle() == null ? "" : p.getTitle().trim().toLowerCase(), Collectors.counting()));
+        out.put("duplicateTitleGroups", titles.values().stream().filter(n -> n > 1).count());
+        out.put("unclassified", all.stream().filter(p -> "COLLEGE".equals(p.getAcademicLevel())
+                && (p.getDepartment() == null || p.getDepartment().isBlank()
+                || p.getSemester() == null || p.getSemester() == 0)).count());
+        out.put("lastVerificationAt", java.time.Instant.now().toString());
         // Backup status: latest export/snapshot from backup_logs (metadata only).
         List<BackupLog> logs = backupLogs.findTop50ByOrderByCreatedAtDesc();
         Map<String, Object> backup = new LinkedHashMap<>();
@@ -143,7 +152,7 @@ public class InsightsService {
                 "ICSE/ISC: CISCE official site geo-blocks server; needs India laptop route.",
                 "Paper id 90002 mislabel: fix title/subject in Admin > Fix paper details (PDF is Social Science), or delete with confirmation.",
                 "R2025 first-year papers: not yet in official Anna library; not invented.",
-                "58 official Anna links return 404; 5 oversize papers skipped for server safety."));
+                "Official Anna dead links / oversize papers: retried in final QA; see audit report. Nothing fake imported."));
         return out;
     }
 

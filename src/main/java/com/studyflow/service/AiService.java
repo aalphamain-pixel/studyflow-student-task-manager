@@ -509,7 +509,7 @@ public class AiService {
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             String respBody = response.body() == null ? "" : response.body();
             log.info("Gemini {} HTTP {} model={} bytes={} responseChars={}",
-                    label, response.statusCode(), model, data.length, respBody.length());
+                    label, response == null ? 0 : response.statusCode(), model, data.length, respBody.length());
             if (response.statusCode() != 200) {
                 String detail = "";
                 try {
@@ -518,7 +518,7 @@ public class AiService {
                 } catch (Exception ignored) { }
                 if (detail.isBlank()) detail = respBody.replaceAll("\\s+", " ");
                 detail = detail.substring(0, Math.min(220, detail.length()));
-                log.warn("Gemini {} HTTP {} model={} err={}", label, response.statusCode(), model, detail);
+                log.warn("Gemini {} HTTP {} model={} err={}", label, response == null ? 0 : response.statusCode(), model, detail);
                 String hint = response.statusCode() == 429 ? " (AI quota/rate limit reached)" : "";
                 return new OcrResult(null, "AI service returned HTTP " + response.statusCode() + hint
                         + (detail.isBlank() ? "" : ": " + detail));
@@ -596,11 +596,29 @@ public class AiService {
                 builder.header("Authorization", "Bearer " + apiKey);
             }
             HttpRequest request = builder.build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) {
-                String err = response.body() == null ? "" : response.body();
+            // One friendly retry on quota/busy (429/503) or timeout, then
+            // honest fallback. Never claim AI success when it failed.
+            HttpResponse<String> response = null;
+            for (int attempt = 1; attempt <= 2; attempt++) {
+                try {
+                    response = http.send(request, HttpResponse.BodyHandlers.ofString());
+                } catch (java.net.http.HttpTimeoutException timeout) {
+                    log.warn("AI API timeout attempt {}", attempt);
+                    if (attempt == 2) return Optional.empty();
+                    Thread.sleep(1500);
+                    continue;
+                }
+                if ((response.statusCode() == 429 || response.statusCode() == 503) && attempt == 1) {
+                    log.warn("AI API busy/quota HTTP {} — retrying once", response.statusCode());
+                    Thread.sleep(2000);
+                    continue;
+                }
+                break;
+            }
+            if (response == null || response.statusCode() != 200) {
+                String err = response == null || response.body() == null ? "" : response.body();
                 log.warn("AI API returned HTTP {} model={} err={}",
-                        response.statusCode(), model,
+                        response == null ? 0 : response.statusCode(), model,
                         err.substring(0, Math.min(220, err.length())).replaceAll("\\s+", " "));
                 return Optional.empty();
             }
