@@ -734,7 +734,7 @@
               <label data-qb-college>Department<select id="qbDepartment"><option value="">All departments</option><option value="CSE">CSE</option><option value="IT">IT</option><option value="ECE">ECE</option><option value="EEE">EEE</option><option value="MECH">Mechanical</option><option value="CIVIL">Civil</option><option value="BIOMED">Biomedical</option><option value="GEOINFO">Geoinformatics</option><option value="MATERIAL">Material Science</option><option value="INDUSTRIAL">Industrial</option><option value="MANUFACTURING">Manufacturing</option><option value="MINING">Mining</option><option value="PRINTING">Printing</option><option value="AGRI">Agriculture</option><option value="COMMON">Common</option><option value="MULTI">Multi-discipline</option></select></label>
               <label data-qb-college>Semester<select id="qbSemester"><option value="">All semesters</option></select></label>
               <label data-qb-college>Year<select id="qbYear"><option value="">All years</option></select></label>
-              <label data-qb-college>Regulation<select id="qbRegulation"><option value="">All regulations</option><option value="Regulation 2023">Regulation 2023</option><option value="Regulation 2019">Regulation 2019</option><option value="Regulation 2018">Regulation 2018</option><option value="Regulation 2015">Regulation 2015</option></select></label>
+              <label data-qb-college>Regulation<select id="qbRegulation"><option value="">All regulations</option><option value="Regulation 2025">Regulation 2025</option><option value="Regulation 2023">Regulation 2023</option><option value="Regulation 2019">Regulation 2019</option><option value="Regulation 2018">Regulation 2018</option><option value="Regulation 2015">Regulation 2015</option></select></label>
               <label data-qb-college>Session<select id="qbSession"><option value="">All sessions</option><option value="APR_MAY">Apr/May</option><option value="NOV_DEC">Nov/Dec</option></select></label>
               <label><span id="qbSearchLabel">Subject title</span><input id="qbSearch" type="search" placeholder="" autocomplete="off" /></label>
             </div>
@@ -793,7 +793,7 @@
                 <label>Year *<input id="qbUpYear" type="number" min="1990" max="2100" required /></label>
                 <label data-qb-up-school hidden>Board<select id="qbUpBoard"><option value="">Select board</option><option value="Tamil Nadu State Board">Tamil Nadu State Board</option><option value="CBSE">CBSE</option><option value="ICSE">ICSE</option><option value="Other">Other</option></select></label>
                 <label>Source URL (official link, if any)<input id="qbUpSource" type="url" maxlength="500" placeholder="https://…" /></label>
-                <label data-qb-up-college>Regulation<input id="qbUpRegulation" type="text" maxlength="60" placeholder="" /></label>
+                <label data-qb-up-college>Regulation<input id="qbUpRegulation" type="text" maxlength="60" placeholder="" list="regulationOptions" /></label>
                 <label>PDF / image (max 10 MB) * — text PDF works best for AI Read; scanned papers can use AI OCR Read<input id="qbUpFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required /></label>
               </div>
               <p class="form-error" id="qbUploadError" role="alert"></p>
@@ -967,7 +967,7 @@
             </div>
             <div class="row wrap">
               <label>Year <input id="adminFixYear" type="number" /></label>
-              <label>Regulation <input id="adminFixRegulation" type="text" /></label>
+              <label>Regulation <input id="adminFixRegulation" type="text" list="regulationOptions" /></label>
               <label>Institution <input id="adminFixInstitution" type="text" /></label>
               <label>Exam type <input id="adminFixExamType" type="text" /></label>
             </div>

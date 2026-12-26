@@ -2700,9 +2700,12 @@ async function loadQbPapers(keepPage, fromSearch) {
   const result = await api(`/api/question-bank/papers?${params}`);
   const papers = result.papers || [];
   qb.totalPages = result.totalPages || 0;
+  const isR2025 = qb.level === 'COLLEGE' && $('qbRegulation').value === 'Regulation 2025';
   $('qbPapers').innerHTML = papers.length
     ? papers.map((p) => qbPaperCard(p, false)).join('')
-    : '<p class="muted">No papers found for this search yet — this category is currently unavailable.</p>';
+    : (isR2025
+      ? '<p class="muted">Regulation 2025 is added. No official Regulation 2025 question papers are available in the Anna University library yet, so this list is empty for now. First-year subjects include MA25C01 Applied Calculus, EN25C01 English Essentials – I, PH25C01 Applied Physics – I, CY25C01 Applied Chemistry – I and CS25C01 Computer Programming: C. Papers will appear here when the university publishes them or a teacher/admin uploads a genuine paper.</p>'
+      : '<p class="muted">No papers found for this search yet — this category is currently unavailable.</p>');
   $('qbPager').hidden = qb.totalPages <= 1;
   $('qbPageInfo').textContent = `Page ${qb.page + 1} of ${Math.max(qb.totalPages, 1)} · ${result.total} papers`;
   $('qbPrevPage').disabled = qb.page <= 0;
