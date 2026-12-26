@@ -2940,7 +2940,7 @@ function bindGenerator() {
 }
 
 function bindQuestionBank() {
-  for (let c = 6; c <= 12; c++) $('qbClass').insertAdjacentHTML('beforeend', `<option value="${c}">Class ${c}</option>`);
+  for (let c = 10; c <= 12; c++) $('qbClass').insertAdjacentHTML('beforeend', `<option value="${c}">Class ${c}</option>`);
   ['qbSearch', 'qbSubjectCode'].forEach((id) => $(id).addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); loadQbPapers(false, true).catch((err) => toast(err.message)); }
   }));
