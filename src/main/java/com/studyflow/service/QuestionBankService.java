@@ -862,7 +862,23 @@ public class QuestionBankService {
                 + "\nNumber the questions. After all questions, give 'Answers & explanations' separately. "
                 + "Simple English.";
         Optional<String> aiText = ai.generate(prompt);
-        if (aiText.isPresent()) return new Dtos.AiExamPrepResponse(aiText.get(), true);
+        // Gemini sometimes returns a truncated fragment (e.g. "1") for garbled
+        // extracted text. Never show that: retry once without the excerpt.
+        if (aiText.isEmpty() || aiText.get().trim().length() < 80) {
+            String retryPrompt = "Generate " + count + " " + difficulty + " practice questions in "
+                    + format + " format for subject " + subject
+                    + ". Number the questions. After all questions, give "
+                    + "'Answers & explanations' separately. Simple English.";
+            Optional<String> retry = ai.generate(retryPrompt);
+            if (retry.isPresent() && retry.get().trim().length() >= 80) {
+                return new Dtos.AiExamPrepResponse(retry.get(), true);
+            }
+            if (aiText.isPresent() && aiText.get().trim().length() >= 80) {
+                return new Dtos.AiExamPrepResponse(aiText.get(), true);
+            }
+        } else {
+            return new Dtos.AiExamPrepResponse(aiText.get(), true);
+        }
         // Honest fallback: reuse real extracted questions from the paper.
         List<String> qs = p == null ? List.of() : extractedQuestions(p);
         if (!qs.isEmpty()) {
