@@ -145,7 +145,7 @@ public class QuestionBankService {
     }
 
     /** Lower is better: exact subject, then subject contains, then title contains. */
-    private static int relevance(QuestionPaper p, String needle) {
+    private static int relevance(QuestionPaperRepository.PaperSummary p, String needle) {
         String subject = p.getSubject() == null ? "" : p.getSubject().toLowerCase();
         if (subject.equals(needle)) return 0;
         if (subject.startsWith(needle)) return 1;
@@ -161,21 +161,21 @@ public class QuestionBankService {
                                           Integer year, String subject, String sort, Boolean bookmarkedOnly,
                                           String board, Integer page, Integer size, String subjectCode) {
         auth.requireStudent(userId);
-        List<QuestionPaper> found = papers.search(QuestionPaper.Status.APPROVED,
+        List<QuestionPaperRepository.PaperSummary> found = papers.search(QuestionPaper.Status.APPROVED,
                 blankToNull(q), level == null ? null : normLevel(level), classLevel,
                 blankToNull(department), semester,
                 examType == null ? null : examType.trim().toUpperCase(), year, blankToNull(subject),
                 blankToNull(board), blankToNull(subjectCode));
-        Comparator<QuestionPaper> cmp = "popular".equalsIgnoreCase(sort)
-                ? Comparator.comparingLong((QuestionPaper p) -> p.getDownloadCount() + p.getViewCount()).reversed()
-                : Comparator.comparing(QuestionPaper::getCreatedAt).reversed();
+        Comparator<QuestionPaperRepository.PaperSummary> cmp = "popular".equalsIgnoreCase(sort)
+                ? Comparator.comparingLong((QuestionPaperRepository.PaperSummary p) -> p.getDownloadCount() + p.getViewCount()).reversed()
+                : Comparator.comparing(QuestionPaperRepository.PaperSummary::getCreatedAt).reversed();
         String query = blankToNull(q);
         if (query != null) {
             String needle = query.toLowerCase();
-            cmp = Comparator.comparingInt((QuestionPaper p) -> relevance(p, needle)).thenComparing(cmp);
+            cmp = Comparator.comparingInt((QuestionPaperRepository.PaperSummary p) -> relevance(p, needle)).thenComparing(cmp);
         }
         Set<Long> marked = bookmarkedIds(userId);
-        List<QuestionPaper> all = found.stream()
+        List<QuestionPaperRepository.PaperSummary> all = found.stream()
                 .filter(paper -> !Boolean.TRUE.equals(bookmarkedOnly) || marked.contains(paper.getId()))
                 .sorted(cmp).toList();
         int pg = page == null || page < 0 ? 0 : page;
@@ -235,7 +235,7 @@ public class QuestionBankService {
     public List<Dtos.PaperDto> myPapers(Long userId) {
         auth.requireStudent(userId);
         Set<Long> marked = bookmarkedIds(userId);
-        return papers.findByUploadedByIdOrderByCreatedAtDesc(userId).stream()
+        return papers.summariesByUploader(userId).stream()
                 .map(paper -> toDto(paper, marked, null)).toList();
     }
 
@@ -299,8 +299,12 @@ public class QuestionBankService {
     @Transactional(readOnly = true)
     public List<Dtos.PaperDto> myBookmarks(Long userId) {
         Student user = auth.requireStudent(userId);
-        return bookmarks.findByUserIdOrderByCreatedAtDesc(userId).stream()
-                .map(PaperBookmark::getPaper)
+        List<Long> ids = bookmarks.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .map(b -> b.getPaper().getId()).toList();
+        if (ids.isEmpty()) return List.of();
+        Map<Long, QuestionPaperRepository.PaperSummary> byId = new java.util.HashMap<>();
+        papers.summariesByIds(ids).forEach(paper -> byId.put(paper.getId(), paper));
+        return ids.stream().map(byId::get).filter(java.util.Objects::nonNull)
                 .filter(paper -> canSee(user, paper))
                 .map(paper -> toDto(paper, Set.of(paper.getId()), null)).toList();
     }
@@ -326,15 +330,26 @@ public class QuestionBankService {
     public List<Dtos.PaperDto> recentlyViewed(Long userId) {
         Student user = auth.requireStudent(userId);
         Set<Long> marked = bookmarkedIds(userId);
-        return viewHistory.findByUserIdOrderByLastViewedAtDesc(userId).stream()
-                .filter(h -> canSee(user, h.getPaper()))
-                .limit(20)
-                .map(h -> toDto(h.getPaper(), marked, h.getLastViewedAt())).toList();
+        List<PaperViewHistory> history = viewHistory.findByUserIdOrderByLastViewedAtDesc(userId)
+                .stream().limit(20).toList();
+        if (history.isEmpty()) return List.of();
+        Map<Long, QuestionPaperRepository.PaperSummary> byId = new java.util.HashMap<>();
+        papers.summariesByIds(history.stream().map(h -> h.getPaper().getId()).toList())
+                .forEach(paper -> byId.put(paper.getId(), paper));
+        return history.stream()
+                .filter(h -> byId.containsKey(h.getPaper().getId()) && canSee(user, byId.get(h.getPaper().getId())))
+                .map(h -> toDto(byId.get(h.getPaper().getId()), marked, h.getLastViewedAt())).toList();
     }
 
     private boolean canSee(Student user, QuestionPaper p) {
         return p.getStatus() == QuestionPaper.Status.APPROVED
                 || p.getUploadedBy().getId().equals(user.getId())
+                || user.getRole() == Student.Role.ADMIN;
+    }
+
+    private boolean canSee(Student user, QuestionPaperRepository.PaperSummary p) {
+        return p.getStatus() == QuestionPaper.Status.APPROVED
+                || p.getUploadedById().equals(user.getId())
                 || user.getRole() == Student.Role.ADMIN;
     }
 
@@ -478,8 +493,8 @@ public class QuestionBankService {
     public Map<String, Object> pendingForAdmin(Long userId) {
         requireAdmin(userId);
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("papers", papers.findByStatusOrderByCreatedAtDesc(QuestionPaper.Status.PENDING)
-                .stream().map(this::toDto).toList());
+        out.put("papers", papers.summariesByStatus(QuestionPaper.Status.PENDING)
+                .stream().map(paper -> toDto(paper, Set.of(), null)).toList());
         out.put("questions", questions.findByStatusOrderByCreatedAtDesc(BankQuestion.Status.PENDING)
                 .stream().map(this::toDto).toList());
         return out;
@@ -787,12 +802,12 @@ public class QuestionBankService {
         String text = p.getExtractedText() == null ? "" : p.getExtractedText();
         List<String> topics = topTopics(text, 10);
 
-        List<QuestionPaper> sameSubject = papers.search(QuestionPaper.Status.APPROVED,
-                null, null, null, null, null, null, null, p.getSubject(), null, null);
+        List<QuestionPaperRepository.ExtractedTextView> sameSubject =
+                papers.extractedTextsBySubject(QuestionPaper.Status.APPROVED, p.getSubject());
         Map<String, Set<Integer>> topicYears = new HashMap<>();
         Map<String, Long> topicPapers = new HashMap<>();
         int compared = 0;
-        for (QuestionPaper other : sameSubject) {
+        for (QuestionPaperRepository.ExtractedTextView other : sameSubject) {
             String t = other.getExtractedText();
             if (t == null || t.isBlank()) continue;
             compared++;
@@ -974,6 +989,18 @@ public class QuestionBankService {
 
     private Dtos.PaperDto toDto(QuestionPaper p) {
         return toDto(p, Set.of(), null);
+    }
+
+    private Dtos.PaperDto toDto(QuestionPaperRepository.PaperSummary p, Set<Long> bookmarked,
+                                java.time.Instant lastViewedAt) {
+        return new Dtos.PaperDto(p.getId(), p.getTitle(), p.getAcademicLevel(), p.getInstitution(),
+                p.getDepartment(), p.getClassLevel(), p.getCourse(), p.getSemester(), p.getSubject(),
+                p.getSubjectCode(), p.getExamType(), p.getYear(), p.getFileName(), p.getContentType(),
+                p.getSizeBytes(), p.getUploadedByName(), p.getUploadedById(),
+                p.isVerified(), p.getStatus().name(), p.getDownloadCount(), p.getViewCount(),
+                p.getCreatedAt(), p.getExtractionStatus(), p.getPageEstimate(),
+                bookmarked.contains(p.getId()), lastViewedAt,
+                p.getBoard(), p.getSourceUrl(), p.getRegulation());
     }
 
     private Dtos.PaperDto toDto(QuestionPaper p, Set<Long> bookmarked, java.time.Instant lastViewedAt) {

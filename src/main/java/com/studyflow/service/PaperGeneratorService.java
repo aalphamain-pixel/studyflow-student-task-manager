@@ -82,7 +82,7 @@ public class PaperGeneratorService {
         String subject = req.subject().trim();
         String topic = req.topic() == null ? "" : req.topic().trim();
 
-        List<QuestionPaper> subjectPapers = approvedPapers(subject);
+        List<QuestionPaperRepository.ExtractedTextView> subjectPapers = approvedPapers(subject);
         List<Dtos.RepeatedTopicDto> repeated = repeatedTopics(subjectPapers);
 
         Optional<List<Dtos.GeneratedQuestion>> aiQuestions = aiGenerate(req, level, difficulty,
@@ -158,7 +158,7 @@ public class PaperGeneratorService {
 
     private List<Dtos.GeneratedQuestion> fallback(Dtos.GeneratePaperRequest req, String difficulty,
             String type, int count, String subject, String topic,
-            List<QuestionPaper> subjectPapers, List<Dtos.RepeatedTopicDto> repeated) {
+            List<QuestionPaperRepository.ExtractedTextView> subjectPapers, List<Dtos.RepeatedTopicDto> repeated) {
         Set<String> repeatedWords = repeated.stream().map(Dtos.RepeatedTopicDto::topic)
                 .collect(Collectors.toSet());
         List<Dtos.GeneratedQuestion> pool = new ArrayList<>();
@@ -172,7 +172,7 @@ public class PaperGeneratorService {
                     b.getExplanation() == null ? "" : b.getExplanation(),
                     "Question Bank" + (b.getYear() != null ? " (" + b.getYear() + ")" : "")));
         }
-        for (QuestionPaper p : subjectPapers) {
+        for (QuestionPaperRepository.ExtractedTextView p : subjectPapers) {
             for (String q : extractedQuestions(p)) {
                 if (!topic.isBlank() && !q.toLowerCase().contains(topic.toLowerCase())) continue;
                 pool.add(new Dtos.GeneratedQuestion(q, List.of(), 5, "5", difficulty, subject,
@@ -241,7 +241,7 @@ public class PaperGeneratorService {
         if (keep < 1 || keep > req.questions().size())
             throw new ApiExceptions.BadRequest("Keep count must be between 1 and " + req.questions().size() + ".");
         String subject = req.subject() == null ? "" : req.subject().trim();
-        List<QuestionPaper> subjectPapers = subject.isBlank() ? List.of() : approvedPapers(subject);
+        List<QuestionPaperRepository.ExtractedTextView> subjectPapers = subject.isBlank() ? List.of() : approvedPapers(subject);
         List<Dtos.RepeatedTopicDto> repeated = repeatedTopics(subjectPapers);
         Set<String> repeatedWords = repeated.stream().map(Dtos.RepeatedTopicDto::topic)
                 .collect(Collectors.toSet());
@@ -420,16 +420,15 @@ public class PaperGeneratorService {
 
     /* ================= helpers ================= */
 
-    private List<QuestionPaper> approvedPapers(String subject) {
-        return papers.search(QuestionPaper.Status.APPROVED, null, null, null, null, null,
-                null, null, subject, null, null);
+    private List<QuestionPaperRepository.ExtractedTextView> approvedPapers(String subject) {
+        return papers.extractedTextsBySubject(QuestionPaper.Status.APPROVED, subject);
     }
 
     /** Repeated topics computed only from stored extracted paper text, with real years. */
-    private List<Dtos.RepeatedTopicDto> repeatedTopics(List<QuestionPaper> subjectPapers) {
+    private List<Dtos.RepeatedTopicDto> repeatedTopics(List<QuestionPaperRepository.ExtractedTextView> subjectPapers) {
         Map<String, Set<Integer>> yearsByWord = new HashMap<>();
         Map<String, Set<Long>> papersByWord = new HashMap<>();
-        for (QuestionPaper p : subjectPapers) {
+        for (QuestionPaperRepository.ExtractedTextView p : subjectPapers) {
             if (p.getExtractedText() == null || p.getExtractedText().isBlank()) continue;
             Set<String> words = new HashSet<>();
             for (String w : p.getExtractedText().toLowerCase().split("[^a-z]+"))
@@ -449,7 +448,7 @@ public class PaperGeneratorService {
                 .toList();
     }
 
-    private List<String> extractedQuestions(QuestionPaper p) {
+    private List<String> extractedQuestions(QuestionPaperRepository.ExtractedTextView p) {
         if (p.getExtractedQuestionsJson() == null || p.getExtractedQuestionsJson().isBlank())
             return List.of();
         try {
