@@ -54,8 +54,22 @@ public class AiService {
             You are StudyFlow AI, a friendly study assistant inside a student task manager app.
             The student is a college student learning programming and other subjects.
             Always reply in simple, clear English. Be encouraging and practical.
-            Use short paragraphs and simple bullet lists. Avoid heavy theory.
-            Give examples when they help. Never invent tasks the student does not have.""";
+            Give detailed, helpful answers — never a two-line answer for a study doubt.
+            Explain step by step, use headings and bullet lists, and give a real-life
+            or code example. Vary your examples and wording each time; do not repeat
+            the same stock sentences. Match the length to the question: a small fact
+            can be shorter, a concept needs a full explanation with example and exam tips.
+            Avoid heavy theory. Never invent tasks the student does not have.
+            Exception: if the request asks for JSON only or another exact format,
+            follow that format exactly with no extra headings or explanation.""";
+
+    /** Rotating daily focus so suggestions genuinely differ day to day. */
+    private static final String[] DAILY_FOCUS = {
+            "revision of old topics", "practice questions and self-testing",
+            "clearing the oldest pending work", "weak-topic repair",
+            "exam-style timed practice", "notes, formulas and quick recall",
+            "planning the week ahead and light revision"
+    };
 
     private final TaskRepository tasks;
     private final SubjectRepository subjects;
@@ -86,19 +100,32 @@ public class AiService {
     /* ================= 1. Ask a doubt ================= */
 
     public Dtos.AiAskResponse ask(Long studentId, String question) {
-        String prompt = "Student name: " + studentName(studentId) + "\n"
-                + "The student asks this doubt:\n" + question.trim() + "\n\n"
-                + "Answer the doubt in simple English, step by step if useful. "
-                + "If it is a coding doubt, show a small example. Keep it under 300 words.";
+        LocalDate today = LocalDate.now();
+        String prompt = "Today is " + today.format(DAY) + ".\n"
+                + studentDataSummary(studentId, pendingTasks(studentId), today)
+                + "\nThe student asks this doubt:\n" + question.trim() + "\n\n"
+                + "Answer in detail in simple English. Do NOT give a two-line answer. "
+                + "Use this structure with headings and bullets:\n"
+                + "1. Simple meaning — what it is, in easy words.\n"
+                + "2. Step-by-step explanation — how it works, numbered steps.\n"
+                + "3. Example — a fresh real-life example, or a small code example with "
+                + "output if it is a coding doubt. Vary the example; avoid the most "
+                + "common textbook example when another good one exists.\n"
+                + "4. Exam tips — what examiners usually ask, common mistakes to avoid, "
+                + "and one line worth remembering.\n"
+                + "5. Quick practice — one small question the student can try now.\n"
+                + "Length: match the question — a concept doubt needs roughly 250-450 "
+                + "words; only a tiny fact question may be shorter, and even then add "
+                + "one example line. If the doubt connects to the student's subjects "
+                + "or pending tasks above, mention that connection in one line.";
         return chat(prompt)
                 .map(answer -> new Dtos.AiAskResponse(answer, true))
                 .orElseGet(() -> new Dtos.AiAskResponse(
-                        "🤖 The AI Study Assistant needs a free AI key to answer doubts.\n\n"
-                                + "Good news: it takes 2 minutes and costs ₹0. Create a free key at "
-                                + "console.groq.com, then add it as the AI_API_KEY environment variable "
-                                + "in your hosting dashboard (Render → Environment) and restart the app.\n\n"
-                                + "Until then, the Study Plan and Smart Suggestions below still work "
-                                + "using your real tasks.", false));
+                        "🤖 The AI Study Assistant could not answer right now — the AI "
+                        + "service may be busy or its daily free quota may be finished. "
+                        + "Please try again after some time.\n\n"
+                        + "Until then, the Study Plan and Smart Suggestions below still work "
+                        + "using your real tasks.", false));
     }
 
     /* ================= 2. Study plan ================= */
@@ -132,11 +159,19 @@ public class AiService {
                 .filter(t -> t.getStatus() == Task.Status.PENDING)
                 .toList();
 
-        String prompt = "Give 4 to 6 short, practical study suggestions for this student today.\n\n"
+        String focus = DAILY_FOCUS[today.getDayOfYear() % DAILY_FOCUS.length];
+        String prompt = "Give 4 to 6 practical study suggestions for this student.\n"
+                + "Today is " + today.format(DAY) + " ("
+                + today.getDayOfWeek().name().toLowerCase() + ").\n"
+                + "Today's rotating focus theme: " + focus + ".\n\n"
                 + studentDataSummary(studentId, pending, today)
                 + "\nRules: reply with ONLY a bullet list, one suggestion per line, "
-                + "each line starting with '- '. Simple English, encouraging tone, "
-                + "use the real task names and numbers above.";
+                + "each line starting with '- '. Simple English, encouraging tone. "
+                + "Use the real task names, subjects, due dates and numbers above, "
+                + "and let today's date and focus theme shape the suggestions so "
+                + "they differ from other days — do not give generic stock advice "
+                + "that would fit any student on any day. Each suggestion should "
+                + "say what to do and roughly how long it takes.";
         Optional<List<String>> ai = chat(prompt).map(AiService::parseBulletList)
                 .filter(list -> !list.isEmpty());
         return ai.map(list -> new Dtos.AiSuggestionsResponse(list, true))
@@ -257,10 +292,16 @@ public class AiService {
                         .addObject().put("text", SYSTEM_PROMPT);
                 body.putArray("contents").addObject().putArray("parts")
                         .addObject().put("text", userPrompt);
+                // Temperature 0.7 so answers/examples vary instead of repeating
+                // the same stock reply; enough tokens for detailed answers.
+                // (OCR keeps temperature 0 in ocrDocument — exact extraction.)
+                ObjectNode gen = body.putObject("generationConfig");
+                gen.put("temperature", 0.7);
+                gen.put("maxOutputTokens", 2048);
             } else {
                 body.put("model", model);
                 body.put("temperature", 0.7);
-                body.put("max_tokens", 900);
+                body.put("max_tokens", 1800);
                 ArrayNode messages = body.putArray("messages");
                 messages.addObject().put("role", "system").put("content", SYSTEM_PROMPT);
                 messages.addObject().put("role", "user").put("content", userPrompt);
@@ -338,6 +379,7 @@ public class AiService {
         String subjectNames = subjects.findByStudentIdOrderByNameAsc(studentId).stream()
                 .map(Subject::getName).collect(Collectors.joining(", "));
         StringBuilder sb = new StringBuilder();
+        sb.append("Today: ").append(today.format(DAY)).append('\n');
         sb.append("Student name: ").append(studentName(studentId)).append('\n');
         sb.append("Subjects: ").append(subjectNames.isBlank() ? "(none yet)" : subjectNames).append('\n');
         sb.append("Pending tasks: ").append(pending.size())
@@ -451,7 +493,16 @@ public class AiService {
             tips.add("📈 You have completed " + percent + "% of your tasks (" + completed + " of "
                     + all.size() + "). Small steps every day — keep going!");
         }
-        tips.add("⏱️ Try the 25-minute rule: study 25 minutes, break 5 minutes, repeat.");
+        String[] rotating = {
+                "⏱️ Try the 25-minute rule: study 25 minutes, break 5 minutes, repeat.",
+                "🔁 Revise yesterday's topic for 10 minutes before starting new work — revision makes memory strong.",
+                "✍️ Write 5 practice questions from your notes and answer them without seeing the book.",
+                "🎯 Pick your weakest subject and give it 30 focused minutes today.",
+                "📝 Make a one-page formula/short-notes sheet for one subject — very useful before exams.",
+                "🧠 Teach one topic aloud as if explaining to a friend; where you stop is where you must revise.",
+                "🗓️ Plan tomorrow's top 3 study tasks now, so the morning starts without confusion."
+        };
+        tips.add(rotating[today.getDayOfYear() % rotating.length]);
         return tips.stream().limit(6).toList();
     }
 }

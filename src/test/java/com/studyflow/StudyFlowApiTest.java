@@ -287,14 +287,14 @@ class StudyFlowApiTest {
         createTask(auth, "Java practice",
                 LocalDate.now().plusDays(3).toString(), "MEDIUM", "PENDING", subjectId);
 
-        // Ask: no key -> friendly setup message, aiPowered=false, never a crash
+        // Ask: no key -> friendly retry message, aiPowered=false, never a crash
         mvc.perform(post("/api/ai/ask").header("Authorization", auth)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"question\":\"What is a JWT token?\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.aiPowered").value(false))
                 .andExpect(jsonPath("$.answer").value(
-                        org.hamcrest.Matchers.containsString("AI_API_KEY")));
+                        org.hamcrest.Matchers.containsString("try again")));
 
         // Blank question fails validation
         mvc.perform(post("/api/ai/ask").header("Authorization", auth)
