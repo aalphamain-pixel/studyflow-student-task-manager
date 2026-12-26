@@ -370,6 +370,25 @@ public final class Dtos {
                                int page, int size, int totalPages) {
     }
 
+    /** Admin metadata correction (PDF bytes unchanged). */
+    public record AdminPaperMetadataRequest(
+            @jakarta.validation.constraints.NotBlank(message = "Title is required")
+            @jakarta.validation.constraints.Size(max = 200) String title,
+            @jakarta.validation.constraints.NotBlank(message = "Subject is required")
+            @jakarta.validation.constraints.Size(max = 100) String subject,
+            @jakarta.validation.constraints.Size(max = 40) String subjectCode,
+            @jakarta.validation.constraints.Size(max = 60) String board,
+            @jakarta.validation.constraints.Size(max = 20) String academicLevel,
+            Integer classLevel,
+            @jakarta.validation.constraints.Size(max = 100) String department,
+            Integer semester,
+            Integer year,
+            @jakarta.validation.constraints.Size(max = 60) String regulation,
+            @jakarta.validation.constraints.Size(max = 150) String institution,
+            @jakarta.validation.constraints.Size(max = 40) String examType,
+            @jakarta.validation.constraints.Size(max = 500) String sourceUrl) {
+    }
+
     public record ReportPaperRequest(
             @jakarta.validation.constraints.NotBlank(message = "Please give a reason")
             @jakarta.validation.constraints.Size(max = 500) String reason) {

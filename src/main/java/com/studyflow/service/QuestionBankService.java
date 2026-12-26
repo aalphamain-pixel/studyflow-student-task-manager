@@ -530,6 +530,50 @@ public class QuestionBankService {
         return toDto(papers.save(p));
     }
 
+    /** Admin: load one paper's metadata by id (summary projection, no PDF bytes). */
+    @Transactional(readOnly = true)
+    public Dtos.PaperDto adminGetPaper(Long userId, Long paperId) {
+        requireAdmin(userId);
+        return papers.summariesByIds(List.of(paperId)).stream().findFirst()
+                .map(paper -> toDto(paper, Set.of(), null))
+                .orElseThrow(() -> new ApiExceptions.NotFound("Paper not found. Check the paper ID."));
+    }
+
+    /** Admin metadata correction: title/subject/board/class/dept/sem/year/regulation.
+     *  PDF file, hash, status and uploader are never changed here. */
+    @Transactional
+    public Dtos.PaperDto adminUpdatePaperMetadata(Long userId, Long paperId,
+                                                  Dtos.AdminPaperMetadataRequest req) {
+        requireAdmin(userId);
+        QuestionPaper p = papers.findById(paperId)
+                .orElseThrow(() -> new ApiExceptions.NotFound("Paper not found. Check the paper ID."));
+        String level = req.academicLevel() == null || req.academicLevel().isBlank()
+                ? p.getAcademicLevel() : normLevel(req.academicLevel());
+        if (req.classLevel() != null && (req.classLevel() < 10 || req.classLevel() > 12))
+            throw new ApiExceptions.BadRequest("Class must be 10, 11 or 12.");
+        if (req.semester() != null && (req.semester() < 1 || req.semester() > 8))
+            throw new ApiExceptions.BadRequest("Semester must be 1 to 8.");
+        if (req.year() != null && (req.year() < 2000 || req.year() > 2035))
+            throw new ApiExceptions.BadRequest("Year looks wrong. Check the examination year.");
+        String source = blankToNull(req.sourceUrl());
+        if (source != null && !source.startsWith("http://") && !source.startsWith("https://"))
+            throw new ApiExceptions.BadRequest("Source URL must start with http:// or https://");
+        p.setTitle(req.title().trim());
+        p.setSubject(req.subject().trim());
+        p.setSubjectCode(blankToNull(req.subjectCode()));
+        p.setBoard(blankToNull(req.board()));
+        p.setAcademicLevel(level);
+        p.setClassLevel(req.classLevel());
+        p.setDepartment(blankToNull(req.department()));
+        p.setSemester(req.semester());
+        if (req.year() != null) p.setYear(req.year());
+        p.setRegulation(blankToNull(req.regulation()));
+        p.setInstitution(blankToNull(req.institution()));
+        if (req.examType() != null && !req.examType().isBlank()) p.setExamType(req.examType().trim());
+        p.setSourceUrl(source);
+        return toDto(papers.save(p));
+    }
+
     @Transactional
     public Dtos.BankQuestionDto moderateQuestion(Long userId, Long questionId, String action) {
         requireAdmin(userId);

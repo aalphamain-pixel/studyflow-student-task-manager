@@ -945,6 +945,40 @@
         </article>
         <article class="card"><div class="card-head"><h2>Question Bank completeness</h2></div><div id="completenessBox" class="mini-list"><p class="muted">Loading counts…</p></div></article>
         <article class="card">
+          <div class="card-head"><h2>Fix paper details</h2></div>
+          <p class="muted">Admin only. Load a paper by ID, correct its title, subject, board, class, department, semester, year or regulation, then save. The PDF file itself does not change. For the mislabeled paper, load ID 90002 and change title and subject to Social Science.</p>
+          <div class="row wrap">
+            <label>Paper ID <input id="adminFixId" type="number" min="1" /></label>
+            <button class="primary-btn" type="button" id="adminFixLoadBtn">Load paper</button>
+          </div>
+          <div id="adminFixForm" hidden>
+            <div class="row wrap">
+              <label>Title <input id="adminFixTitle" type="text" /></label>
+              <label>Subject <input id="adminFixSubject" type="text" /></label>
+              <label>Subject code <input id="adminFixSubjectCode" type="text" /></label>
+            </div>
+            <div class="row wrap">
+              <label>Board <input id="adminFixBoard" type="text" /></label>
+              <label>Level <select id="adminFixLevel"><option value="SCHOOL">School</option><option value="COLLEGE">College</option></select></label>
+              <label>Class <input id="adminFixClass" type="number" min="10" max="12" /></label>
+              <label>Department <input id="adminFixDepartment" type="text" /></label>
+              <label>Semester <input id="adminFixSemester" type="number" min="1" max="8" /></label>
+            </div>
+            <div class="row wrap">
+              <label>Year <input id="adminFixYear" type="number" /></label>
+              <label>Regulation <input id="adminFixRegulation" type="text" /></label>
+              <label>Institution <input id="adminFixInstitution" type="text" /></label>
+              <label>Exam type <input id="adminFixExamType" type="text" /></label>
+            </div>
+            <div class="row wrap"><label>Source URL <input id="adminFixSourceUrl" type="text" /></label></div>
+            <p class="muted" id="adminFixMeta"></p>
+            <div class="row wrap">
+              <button class="primary-btn" type="button" id="adminFixSaveBtn">Save corrections</button>
+              <button class="small-btn danger" type="button" id="adminFixDeleteBtn">Delete this paper</button>
+            </div>
+          </div>
+        </article>
+        <article class="card">
           <div class="card-head"><h2>Automatic Paper Collector</h2></div>
           <p class="muted">Discover genuine previous-year papers from official sources (CBSE, TN State Board, Anna University, ICSE/ISC), download into staging, verify, then approve import. Nothing enters the Question Bank without your approval. Specimen/AI papers are never labelled as official previous-year papers.</p>
           <div id="collectorDashboard" class="mini-list"></div>

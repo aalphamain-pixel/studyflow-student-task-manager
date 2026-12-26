@@ -1119,6 +1119,9 @@ function bindEvents() {
       await loadCollector();
     } catch (e) { toast(e.message); }
   });
+  $('adminFixLoadBtn').addEventListener('click', () => adminFixLoad().catch((e) => toast(e.message)));
+  $('adminFixSaveBtn').addEventListener('click', () => adminFixSave().catch((e) => toast(e.message)));
+  $('adminFixDeleteBtn').addEventListener('click', () => adminFixDelete().catch((e) => toast(e.message)));
   $('collectorRefreshBtn').addEventListener('click', () => { collectorPage = 0; loadCollector().catch((e) => toast(e.message)); });
   $('collectorPrevBtn').addEventListener('click', () => { collectorPage = Math.max(0, collectorPage - 1); loadCollector().catch((e) => toast(e.message)); });
   $('collectorNextBtn').addEventListener('click', () => { collectorPage += 1; loadCollector().catch((e) => toast(e.message)); });
@@ -1994,6 +1997,63 @@ function renderNotifications() {
     : '<p class="muted">No notifications yet. Assignment, marks, attendance and announcement updates will appear here.</p>';
 }
 
+/* Admin metadata correction: load by ID, edit fields, save; delete needs double confirm. */
+let adminFixPaper = null;
+async function adminFixLoad() {
+  const id = $('adminFixId').value.trim();
+  if (!id) { toast('Type the paper ID first.'); return; }
+  const paper = await api(`/api/question-bank/admin/papers/${id}/metadata`);
+  adminFixPaper = paper;
+  $('adminFixTitle').value = paper.title || '';
+  $('adminFixSubject').value = paper.subject || '';
+  $('adminFixSubjectCode').value = paper.subjectCode || '';
+  $('adminFixBoard').value = paper.board || '';
+  $('adminFixLevel').value = paper.academicLevel || 'SCHOOL';
+  $('adminFixClass').value = paper.classLevel ?? '';
+  $('adminFixDepartment').value = paper.department || '';
+  $('adminFixSemester').value = paper.semester ?? '';
+  $('adminFixYear').value = paper.year ?? '';
+  $('adminFixRegulation').value = paper.regulation || '';
+  $('adminFixInstitution').value = paper.institution || '';
+  $('adminFixExamType').value = paper.examType || '';
+  $('adminFixSourceUrl').value = paper.sourceUrl || '';
+  $('adminFixMeta').textContent = `Paper ${paper.id} · ${paper.fileName} · ${Math.round((paper.sizeBytes || 0) / 1024)} KB · status ${paper.status}. Saving changes details only, not the PDF.`;
+  $('adminFixForm').hidden = false;
+  toast('Paper loaded. Correct the details, then tap Save corrections.');
+}
+async function adminFixSave() {
+  if (!adminFixPaper) { toast('Load a paper first.'); return; }
+  const num = (id) => { const v = $(id).value.trim(); return v === '' ? null : Number(v); };
+  const payload = {
+    title: $('adminFixTitle').value.trim(), subject: $('adminFixSubject').value.trim(),
+    subjectCode: $('adminFixSubjectCode').value.trim() || null,
+    board: $('adminFixBoard').value.trim() || null, academicLevel: $('adminFixLevel').value,
+    classLevel: num('adminFixClass'), department: $('adminFixDepartment').value.trim() || null,
+    semester: num('adminFixSemester'), year: num('adminFixYear'),
+    regulation: $('adminFixRegulation').value.trim() || null,
+    institution: $('adminFixInstitution').value.trim() || null,
+    examType: $('adminFixExamType').value.trim() || null,
+    sourceUrl: $('adminFixSourceUrl').value.trim() || null
+  };
+  if (!payload.title || !payload.subject) { toast('Title and subject are required.'); return; }
+  adminFixPaper = await api(`/api/question-bank/admin/papers/${adminFixPaper.id}/metadata`,
+    { method: 'PUT', body: JSON.stringify(payload) });
+  toast('Paper details corrected and saved.');
+  await loadAdmin().catch(() => {});
+}
+async function adminFixDelete() {
+  if (!adminFixPaper) { toast('Load a paper first.'); return; }
+  const warning = `Delete paper ${adminFixPaper.id} "${adminFixPaper.title}" permanently? `
+    + 'The PDF and its details will be removed for all students. This cannot be undone.';
+  if (!window.confirm(warning)) return;
+  if (!window.confirm('Are you fully sure? Tap OK only if this paper must be deleted.')) return;
+  await api(`/api/question-bank/papers/${adminFixPaper.id}`, { method: 'DELETE' });
+  adminFixPaper = null;
+  $('adminFixForm').hidden = true;
+  toast('Paper deleted.');
+  await loadAdmin().catch(() => {});
+}
+
 async function loadAdmin() {
   state.portal.adminTeachers = await api('/api/admin/teachers');
   $('adminTeachersBox').innerHTML = state.portal.adminTeachers.length
@@ -2016,6 +2076,10 @@ async function loadAdmin() {
       + `<div class="muted">Year — ${escapeHtml(fmt(c.byYear))}</div>`
       + `<div class="muted">Regulation — ${escapeHtml(fmt(c.byRegulation))}</div>`
       + `<div class="muted">Missing source URL: ${c.missingSourceUrl} · Missing subject code: ${c.missingSubjectCode}</div>`
+      + (c.backupStatus ? `<div class="muted">Backup: ${c.backupStatus.historyCount} record(s)`
+        + (c.backupStatus.latestAt ? ` · latest ${escapeHtml(c.backupStatus.latestType || '')} ${escapeHtml(c.backupStatus.latestAt.slice(0, 10))}` : ' · no backup recorded yet')
+        + (c.backupStatus.lastManualExportAt ? ` · last download ${escapeHtml(c.backupStatus.lastManualExportAt.slice(0, 10))}` : ' · no manual download yet')
+        + `</div><div class="muted">${escapeHtml(c.backupStatus.note || '')}</div>` : '')
       + (c.knownLimits || []).map((x) => `<div class="muted">• ${escapeHtml(x)}</div>`).join('')
       + `</div></div>`;
   } catch (e) { $('completenessBox').innerHTML = '<p class="muted">Completeness unavailable.</p>'; }

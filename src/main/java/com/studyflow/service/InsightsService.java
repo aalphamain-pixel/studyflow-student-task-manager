@@ -20,12 +20,15 @@ public class InsightsService {
     private final QuizAttemptRepository quizzes;
     private final QuestionPaperRepository papers;
     private final StudentRepository students;
+    private final BackupLogRepository backupLogs;
 
     public InsightsService(MarkRecordRepository marks, TaskRepository tasks,
                            ActivityLogRepository activity, QuizAttemptRepository quizzes,
-                           QuestionPaperRepository papers, StudentRepository students) {
+                           QuestionPaperRepository papers, StudentRepository students,
+                           BackupLogRepository backupLogs) {
         this.marks = marks; this.tasks = tasks; this.activity = activity;
         this.quizzes = quizzes; this.papers = papers; this.students = students;
+        this.backupLogs = backupLogs;
     }
 
     @Transactional(readOnly = true)
@@ -123,9 +126,22 @@ public class InsightsService {
         out.put("byRegulation", countBy(all, p -> p.getRegulation() == null ? "(none)" : p.getRegulation()));
         out.put("missingSourceUrl", all.stream().filter(p -> p.getSourceUrl() == null || p.getSourceUrl().isBlank()).count());
         out.put("missingSubjectCode", all.stream().filter(p -> p.getSubjectCode() == null || p.getSubjectCode().isBlank()).count());
+        // Backup status: latest export/snapshot from backup_logs (metadata only).
+        List<BackupLog> logs = backupLogs.findTop50ByOrderByCreatedAtDesc();
+        Map<String, Object> backup = new LinkedHashMap<>();
+        backup.put("historyCount", logs.size());
+        backup.put("latestType", logs.isEmpty() ? null : logs.get(0).getType());
+        backup.put("latestAt", logs.isEmpty() ? null : logs.get(0).getCreatedAt().toString());
+        backup.put("latestTotalRecords", logs.isEmpty() ? null : logs.get(0).getTotalRecords());
+        backup.put("lastManualExportAt", logs.stream()
+                .filter(b -> "MANUAL_EXPORT".equals(b.getType())).findFirst()
+                .map(b -> b.getCreatedAt().toString()).orElse(null));
+        backup.put("note", "Daily snapshot records counts in-database only. "
+                + "Download the Admin backup export weekly and keep 2 copies offsite.");
+        out.put("backupStatus", backup);
         out.put("knownLimits", List.of(
                 "ICSE/ISC: CISCE official site geo-blocks server; needs India laptop route.",
-                "Paper id 90002 mislabel: Admin delete + correct re-upload required.",
+                "Paper id 90002 mislabel: fix title/subject in Admin > Fix paper details (PDF is Social Science), or delete with confirmation.",
                 "R2025 first-year papers: not yet in official Anna library; not invented.",
                 "58 official Anna links return 404; 5 oversize papers skipped for server safety."));
         return out;

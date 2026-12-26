@@ -232,6 +232,17 @@ public class QuestionBankController {
         return bank.moderatePaper(me(), id, request.action());
     }
 
+    @GetMapping("/admin/papers/{id}/metadata")
+    public Dtos.PaperDto adminGetPaper(@PathVariable Long id) {
+        return bank.adminGetPaper(me(), id);
+    }
+
+    @PutMapping("/admin/papers/{id}/metadata")
+    public Dtos.PaperDto adminUpdatePaperMetadata(@PathVariable Long id,
+            @Valid @RequestBody Dtos.AdminPaperMetadataRequest request) {
+        return bank.adminUpdatePaperMetadata(me(), id, request);
+    }
+
     @PutMapping("/admin/questions/{id}")
     public Dtos.BankQuestionDto moderateQuestion(@PathVariable Long id,
                                                  @Valid @RequestBody Dtos.ModerationRequest request) {
