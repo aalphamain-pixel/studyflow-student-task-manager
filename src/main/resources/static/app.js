@@ -766,7 +766,7 @@ async function addSampleTasks() {
   const today = todayStr();
   const byName = (name) => state.subjects.find((s) => s.name === name) || state.subjects[0];
   const samples = [
-    ['Finish DBMS assignment', 'Computer Science', 0, 'HIGH', 'ER diagram + normalisation questions'],
+    ['Finish assignment', 'Computer Science', 0, 'HIGH', 'Chapter questions'],
     ['Revise integration formulas', 'Mathematics', 1, 'MEDIUM', 'Chapter 7, practice set B'],
     ['Physics lab report', 'Physics', 3, 'HIGH', 'Pendulum experiment, include graphs'],
     ['Read English essay draft', 'English', 2, 'LOW', 'Check introduction and conclusion'],
@@ -2466,7 +2466,7 @@ function qbApplyLevel() {
   document.querySelectorAll('[data-qb-school]').forEach((el) => { el.hidden = qb.level !== 'SCHOOL'; });
   document.querySelectorAll('[data-qb-college]').forEach((el) => { el.hidden = qb.level !== 'COLLEGE'; });
   $('qbSearchLabel').textContent = qb.level === 'SCHOOL' ? 'Subject' : 'Subject title';
-  $('qbSearch').placeholder = qb.level === 'SCHOOL' ? 'e.g. Mathematics' : 'e.g. Database Management Systems';
+  $('qbSearch').placeholder = '';
 }
 
 async function qbAiCall(path, button) {

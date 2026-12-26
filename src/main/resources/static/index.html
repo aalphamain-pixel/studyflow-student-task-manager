@@ -36,7 +36,7 @@
 
       <form id="authForm">
         <label id="authNameRow" hidden>Your name
-          <input id="authName" type="text" maxlength="100" autocomplete="name" placeholder="e.g. Alphamain" />
+          <input id="authName" type="text" maxlength="100" autocomplete="name" placeholder="" />
         </label>
         <div id="authRoleRow" hidden>
           <span class="role-choice-label" id="roleChoiceLabel">I am a</span>
@@ -316,10 +316,10 @@
             <h2>AI Study Assistant</h2>
             <span class="badge" id="aiAskBadge" hidden>AI</span>
           </div>
-          <p class="muted">Ask any study doubt — Java, DBMS, maths, anything. The AI answers in simple English.</p>
+          <p class="muted">Ask any study doubt. The AI answers in simple English.</p>
           <label>Your doubt
             <textarea id="aiQuestion" rows="3" maxlength="1000"
-              placeholder="e.g. What is the difference between ArrayList and LinkedList in Java?"></textarea>
+              placeholder=""></textarea>
           </label>
           <div class="ai-actions">
             <button class="btn btn-primary" id="aiAskBtn" type="button">Ask AI</button>
@@ -372,7 +372,7 @@
             <p class="muted">Join your teacher's class with the 6-character joining code.</p>
             <form id="joinClassForm" class="portal-form">
               <label>Joining code
-                <input id="joinClassCode" type="text" maxlength="12" placeholder="e.g. AB3K9X" required style="text-transform:uppercase" />
+                <input id="joinClassCode" type="text" maxlength="12" placeholder="" required style="text-transform:uppercase" />
               </label>
               <div class="portal-form-actions">
                 <button class="btn btn-primary" type="submit">Join class</button>
@@ -397,7 +397,7 @@
           <form id="markForm" class="portal-form">
             <input type="hidden" id="markId" />
             <label>Subject
-              <input id="markSubject" type="text" maxlength="100" placeholder="e.g. DBMS" required />
+              <input id="markSubject" type="text" maxlength="100" placeholder="" required />
             </label>
             <label>Semester
               <input id="markSemester" type="number" min="1" max="12" value="1" required />
@@ -439,7 +439,7 @@
               Image (PNG/JPG/WebP) or PDF, maximum 2 MB.</p>
             <form id="docForm" class="portal-form">
               <label>Document name
-                <input id="docName" type="text" maxlength="150" placeholder="e.g. Semester 4 marksheet" />
+                <input id="docName" type="text" maxlength="150" placeholder="" />
               </label>
               <label>File *
                 <input id="docFile" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" required />
@@ -480,10 +480,10 @@
           <p class="muted">Create a class and share its joining code. Students join from their Student tab.</p>
           <form id="classForm" class="portal-form">
             <label>Class name *
-              <input id="className" type="text" maxlength="100" placeholder="e.g. CSE-A" required />
+              <input id="className" type="text" maxlength="100" placeholder="" required />
             </label>
             <label>Subject
-              <input id="classSubject" type="text" maxlength="100" placeholder="e.g. DBMS" />
+              <input id="classSubject" type="text" maxlength="100" placeholder="" />
             </label>
             <div class="portal-form-actions">
               <button class="btn btn-primary" type="submit">Create class</button>
@@ -537,10 +537,10 @@
               <input id="rosterName" type="text" maxlength="100" required />
             </label>
             <label>Roll no
-              <input id="rosterRoll" type="text" maxlength="40" placeholder="e.g. 21CS045" />
+              <input id="rosterRoll" type="text" maxlength="40" placeholder="" />
             </label>
             <label>Class
-              <input id="rosterClass" type="text" maxlength="60" placeholder="e.g. CSE-A" />
+              <input id="rosterClass" type="text" maxlength="60" placeholder="" />
             </label>
             <label>Student email (optional)
               <input id="rosterEmail" type="email" maxlength="190" placeholder="student@college.edu" />
@@ -591,10 +591,10 @@
           <form id="assignmentForm" class="portal-form">
             <input type="hidden" id="assignmentId" />
             <label>Title *
-              <input id="assignmentTitle" type="text" maxlength="150" placeholder="e.g. DBMS Assignment 1" required />
+              <input id="assignmentTitle" type="text" maxlength="150" placeholder="" required />
             </label>
             <label>Subject
-              <input id="assignmentSubject" type="text" maxlength="100" placeholder="e.g. DBMS" />
+              <input id="assignmentSubject" type="text" maxlength="100" placeholder="" />
             </label>
             <label>Due date
               <input id="assignmentDue" type="date" />
@@ -638,7 +638,7 @@
               <select id="teacherMarkStudent" required></select>
             </label>
             <label>Subject *
-              <input id="teacherMarkSubject" type="text" maxlength="100" placeholder="e.g. DBMS" required />
+              <input id="teacherMarkSubject" type="text" maxlength="100" placeholder="" required />
             </label>
             <label>Semester *
               <input id="teacherMarkSemester" type="number" min="1" max="12" value="1" required />
@@ -691,8 +691,8 @@
             <div class="form-grid qb-simple-search">
               <label data-qb-school hidden>Class<select id="qbClass"><option value="">All classes (6–12)</option></select></label>
               <label data-qb-school hidden>Board<select id="qbBoard"><option value="">All boards</option><option value="Tamil Nadu State Board">Tamil Nadu State Board</option><option value="CBSE">CBSE</option><option value="ICSE">ICSE</option><option value="Other">Other</option></select></label>
-              <label data-qb-college>Subject code<input id="qbSubjectCode" type="text" placeholder="e.g. CS3451" autocomplete="off" /></label>
-              <label><span id="qbSearchLabel">Subject title</span><input id="qbSearch" type="search" placeholder="e.g. Database Management Systems" autocomplete="off" /></label>
+              <label data-qb-college>Subject code<input id="qbSubjectCode" type="text" placeholder="" autocomplete="off" /></label>
+              <label><span id="qbSearchLabel">Subject title</span><input id="qbSearch" type="search" placeholder="" autocomplete="off" /></label>
             </div>
             <div class="portal-form-actions"><button class="btn btn-primary qb-search-btn" id="qbSearchBtn" type="button">Search papers</button></div>
           </article>
@@ -735,20 +735,20 @@
             <div class="card-head"><h2><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg> Upload a question paper</h2></div>
             <form id="qbUploadForm" class="portal-form">
               <div class="form-grid">
-                <label>Title<input id="qbUpTitle" type="text" maxlength="200" placeholder="e.g. DBMS University Exam" /></label>
-                <label>Subject *<input id="qbUpSubject" type="text" maxlength="100" required placeholder="e.g. DBMS" /></label>
-                <label>Subject code<input id="qbUpCode" type="text" maxlength="40" placeholder="e.g. CS3451" /></label>
+                <label>Title<input id="qbUpTitle" type="text" maxlength="200" placeholder="" /></label>
+                <label>Subject *<input id="qbUpSubject" type="text" maxlength="100" required placeholder="" /></label>
+                <label>Subject code<input id="qbUpCode" type="text" maxlength="40" placeholder="" /></label>
                 <label>Institution<input id="qbUpInstitution" type="text" maxlength="150" placeholder="College / school name" /></label>
                 <label>Level<select id="qbUpLevel"><option value="COLLEGE">College</option><option value="SCHOOL">School</option></select></label>
                 <label data-qb-up-school hidden>Class (6–12)<input id="qbUpClass" type="number" min="6" max="12" /></label>
-                <label data-qb-up-college>Department<input id="qbUpDept" type="text" maxlength="100" placeholder="e.g. CSE" /></label>
+                <label data-qb-up-college>Department<input id="qbUpDept" type="text" maxlength="100" placeholder="" /></label>
                 <label data-qb-up-college>Course<select id="qbUpCourse"><option value="UG">UG</option><option value="PG">PG</option></select></label>
                 <label data-qb-up-college>Semester<input id="qbUpSem" type="number" min="1" max="12" /></label>
                 <label>Exam type<select id="qbUpExamType"><option value="UNIVERSITY">University</option><option value="INTERNAL">Internal</option><option value="TERM">Term</option><option value="MIDTERM">Midterm</option><option value="ANNUAL">Annual</option><option value="MODEL">Model</option><option value="OTHER">Other</option></select></label>
                 <label>Year *<input id="qbUpYear" type="number" min="1990" max="2100" required /></label>
                 <label data-qb-up-school hidden>Board<select id="qbUpBoard"><option value="">Select board</option><option value="Tamil Nadu State Board">Tamil Nadu State Board</option><option value="CBSE">CBSE</option><option value="ICSE">ICSE</option><option value="Other">Other</option></select></label>
                 <label>Source URL (official link, if any)<input id="qbUpSource" type="url" maxlength="500" placeholder="https://…" /></label>
-                <label data-qb-up-college>Regulation<input id="qbUpRegulation" type="text" maxlength="60" placeholder="e.g. Regulation 2021" /></label>
+                <label data-qb-up-college>Regulation<input id="qbUpRegulation" type="text" maxlength="60" placeholder="" /></label>
                 <label>PDF / image (max 10 MB) * — text PDF works best for AI Read; scanned papers can use AI OCR Read<input id="qbUpFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required /></label>
               </div>
               <p class="form-error" id="qbUploadError" role="alert"></p>
@@ -762,7 +762,7 @@
           <article class="card">
             <div class="form-grid">
               <label>Search<input id="qbQSearch" type="search" placeholder="Question, subject, topic…" /></label>
-              <label>Subject<input id="qbQSubject" type="text" placeholder="e.g. Java" /></label>
+              <label>Subject<input id="qbQSubject" type="text" placeholder="" /></label>
               <label>Difficulty<select id="qbQDifficulty"><option value="">All</option><option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option></select></label>
               <label>Type<select id="qbQType"><option value="">All</option><option value="MCQ">MCQ</option><option value="SHORT">Short</option><option value="LONG">Long</option></select></label>
             </div>
@@ -815,8 +815,8 @@
             <div class="card-head"><h2>AI Exam Preparation</h2><span class="badge" id="qbAiBadge" hidden>AI</span></div>
             <p class="muted">AI reads uploaded PDF papers (tap AI Read on any paper), uses real question-bank data, and explains questions in simple English. Scanned/image PDFs can be read with AI OCR Read in the paper reader (Gemini vision, up to 5 OCR attempts per user per day, PDF up to 5 MB; success is shown only when text extraction actually succeeds — otherwise the paper stays saved and downloadable). More doubt help in the <button class="link-btn" type="button" data-goto="ai">AI Assistant</button>.</p>
             <div class="form-grid">
-              <label>Subject *<input id="qbAiSubject" type="text" maxlength="100" placeholder="e.g. DBMS" /></label>
-              <label>Topic<input id="qbAiTopic" type="text" maxlength="500" placeholder="e.g. Normalization" /></label>
+              <label>Subject *<input id="qbAiSubject" type="text" maxlength="100" placeholder="" /></label>
+              <label>Topic<input id="qbAiTopic" type="text" maxlength="500" placeholder="" /></label>
               <label>Semester<input id="qbAiSem" type="number" min="1" max="12" /></label>
               <label>Class (school)<input id="qbAiClass" type="number" min="6" max="12" /></label>
             </div>
@@ -840,8 +840,8 @@
             <p class="muted">Generate a school or college question paper. Repeated-question analysis uses only previous-year papers actually stored in StudyFlow — never invented statistics.</p>
             <div class="form-grid">
               <label>Level<select id="genLevel"><option value="COLLEGE">College</option><option value="SCHOOL">School</option></select></label>
-              <label>Subject *<input id="genSubject" type="text" maxlength="100" placeholder="e.g. DBMS" /></label>
-              <label>Topic<input id="genTopic" type="text" maxlength="500" placeholder="e.g. Normalization" /></label>
+              <label>Subject *<input id="genSubject" type="text" maxlength="100" placeholder="" /></label>
+              <label>Topic<input id="genTopic" type="text" maxlength="500" placeholder="" /></label>
               <label id="genSemWrap">Semester<input id="genSem" type="number" min="1" max="12" /></label>
               <label id="genClassWrap" hidden>Class (6-12)<input id="genClass" type="number" min="6" max="12" /></label>
               <label>Difficulty<select id="genDifficulty"><option value="EASY">Easy</option><option value="MEDIUM" selected>Medium</option><option value="HARD">Hard</option><option value="MIXED">Mixed</option></select></label>
@@ -962,7 +962,7 @@
       <form id="taskForm">
         <input type="hidden" id="taskId" />
         <label>Task title *
-          <input id="taskTitle" type="text" maxlength="120" placeholder="e.g. Finish DBMS assignment" required />
+          <input id="taskTitle" type="text" maxlength="120" placeholder="" required />
         </label>
         <div class="form-grid">
           <label>Subject *
@@ -1007,7 +1007,7 @@
       <form id="subjectForm" class="subject-form">
         <input type="hidden" id="subjectId" />
         <label>Subject name
-          <input id="subjectName" type="text" maxlength="60" placeholder="e.g. Data Structures" required />
+          <input id="subjectName" type="text" maxlength="60" placeholder="" required />
         </label>
         <label>Colour
           <input id="subjectColor" type="color" value="#5b5bd6" />
