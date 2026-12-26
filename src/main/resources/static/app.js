@@ -2436,7 +2436,7 @@ function qbPaperCard(p, mine) {
   const where = p.academicLevel === 'SCHOOL'
     ? ` School${p.classLevel ? ' · Class ' + p.classLevel : ''}`
     : ` College${p.course ? ' · ' + escapeHtml(p.course) : ''}${p.semester ? ' · Sem ' + p.semester : ''}${p.department ? ' · ' + escapeHtml(p.department) : ''}`;
-  return `<article class="qb-paper-card ${qbGrad(p.subject)}">
+  return `<article class="qb-paper-card ${qbGrad(p.subject)}" data-qb-card="${p.id}" title="Tap to open this paper">
     <h3>${escapeHtml(p.title)}</h3>
     <div>${qbStatusBadge(p)} ${qbReadBadge(p)}</div>
     <div class="qb-meta"><strong>${escapeHtml(p.subject)}</strong>${p.subjectCode ? ' (' + escapeHtml(p.subjectCode) + ')' : ''} · ${escapeHtml(p.examType)} · ${p.year}</div>
@@ -2475,19 +2475,30 @@ function qbQuestionCard(q, mine) {
 }
 
 async function qbOpenFile(id, download) {
-  const res = await fetch(`/api/question-bank/papers/${id}/${download ? 'download' : 'view'}`, {
-    headers: state.token ? { Authorization: `Bearer ${state.token}` } : {}
-  });
-  if (!res.ok) { toast('Could not open this paper.'); return; }
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  if (download) {
-    const a = document.createElement('a');
-    a.href = url; a.download = 'question-paper'; a.click();
-  } else {
-    window.open(url, '_blank');
+  // Open the tab synchronously inside the tap, otherwise mobile Chrome
+  // popup-blocks window.open() called after the async fetch.
+  const win = download ? null : window.open('', '_blank');
+  if (win) win.document.write('Opening paper…');
+  try {
+    const res = await fetch(`/api/question-bank/papers/${id}/${download ? 'download' : 'view'}`, {
+      headers: state.token ? { Authorization: `Bearer ${state.token}` } : {}
+    });
+    if (!res.ok) { if (win) win.close(); toast('Could not open this paper.'); return; }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    if (download) {
+      const a = document.createElement('a');
+      a.href = url; a.download = 'question-paper'; a.click();
+    } else if (win) {
+      win.location.href = url;
+    } else {
+      window.location.href = url; // popup blocked: open in same tab
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) {
+    if (win) win.close();
+    toast('Could not open this paper.');
   }
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 async function loadQbPapers(keepPage) {
@@ -3088,6 +3099,8 @@ function bindQuestionBank() {
     }
     const view = event.target.closest('[data-qb-view]');
     if (view) qbOpenFile(view.dataset.qbView, false);
+    const card = event.target.closest('[data-qb-card]');
+    if (card && !event.target.closest('button, a')) qbOpenFile(card.dataset.qbCard, false);
     const download = event.target.closest('[data-qb-download]');
     if (download) qbOpenFile(download.dataset.qbDownload, true);
     const answer = event.target.closest('[data-qb-answer]');

@@ -625,7 +625,7 @@ body.dark .qb-hero { background: linear-gradient(135deg, rgba(124,58,237,.28), r
 .qb-search-btn { min-height: 52px; font-size: 1.05rem; padding: .8rem 1.6rem; }
 @media (max-width: 640px) { .qb-search-btn { width: 100%; } }
 .qb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; margin: 1rem 0; }
-.qb-paper-card { border-radius: 18px; padding: 1rem; color: #fff; position: relative; overflow: hidden;
+.qb-paper-card { cursor: pointer; border-radius: 18px; padding: 1rem; color: #fff; position: relative; overflow: hidden;
   box-shadow: 0 12px 28px rgba(0,0,0,.18); display: grid; gap: .45rem; align-content: start; }
 .qb-paper-card::after { content: "📄"; position: absolute; right: .6rem; top: .4rem; font-size: 2rem; opacity: .35; }
 .qb-paper-card h3 { margin: 0; font-size: 1.05rem; padding-right: 2.2rem; }
