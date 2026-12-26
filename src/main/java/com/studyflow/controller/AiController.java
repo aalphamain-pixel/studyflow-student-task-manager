@@ -28,7 +28,8 @@ public class AiController {
     /** AI Study Assistant — ask a doubt, get an answer in simple English. */
     @PostMapping("/ask")
     public Dtos.AiAskResponse ask(@Valid @RequestBody Dtos.AiAskRequest request) {
-        return ai.ask(JwtAuthFilter.currentStudentId(), request.question());
+        return ai.ask(JwtAuthFilter.currentStudentId(), request.question(),
+                request.previousQuestion(), request.previousAnswer());
     }
 
     /** AI study-plan maker. Body is optional: {examDate, hoursPerDay}. */

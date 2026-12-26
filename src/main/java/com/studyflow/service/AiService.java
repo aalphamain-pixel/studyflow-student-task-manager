@@ -54,14 +54,19 @@ public class AiService {
             You are StudyFlow AI, a friendly study assistant inside a student task manager app.
             The student is a college student learning programming and other subjects.
             Always reply in simple, clear English. Be encouraging and practical.
-            Give detailed, helpful answers — never a two-line answer for a study doubt.
-            Explain step by step, use headings and bullet lists, and give a real-life
-            or code example. Vary your examples and wording each time; do not repeat
-            the same stock sentences. Match the length to the question: a small fact
-            can be shorter, a concept needs a full explanation with example and exam tips.
-            Avoid heavy theory. Never invent tasks the student does not have.
-            Exception: if the request asks for JSON only or another exact format,
-            follow that format exactly with no extra headings or explanation.""";
+            HIGHEST PRIORITY: obey the student's requested length and format EXACTLY.
+            If they ask short/brief/in short: maximum 5-6 short lines, no headings,
+            no extra sections. If they ask for N lines or N points: output EXACTLY
+            N lines/points — count them — with NO introduction, NO conclusion, NO
+            headings, NO extra line before or after. One line means one single line.
+            Points only means only points. Only when the student gives NO length or
+            format instruction, give the normal answer: one clear paragraph in simple
+            English, then the important points as bullets, attractive and easy for
+            any person to understand. If the student then says briefly/shortly or
+            make it big/expand, rewrite the PREVIOUS answer in that size.
+            A length instruction always beats the normal default. Vary examples and wording. Avoid heavy theory. Never invent
+            tasks the student does not have. JSON-only or exact-format requests:
+            follow that format exactly with no extra text.""";
 
     /** Rotating daily focus so suggestions genuinely differ day to day. */
     private static final String[] DAILY_FOCUS = {
@@ -99,25 +104,28 @@ public class AiService {
 
     /* ================= 1. Ask a doubt ================= */
 
-    public Dtos.AiAskResponse ask(Long studentId, String question) {
+    public Dtos.AiAskResponse ask(Long studentId, String question,
+                                  String previousQuestion, String previousAnswer) {
         LocalDate today = LocalDate.now();
+        String lengthRule = lengthInstruction(question);
         String prompt = "Today is " + today.format(DAY) + ".\n"
                 + studentDataSummary(studentId, pendingTasks(studentId), today)
                 + "\nThe student asks this doubt:\n" + question.trim() + "\n\n"
-                + "Answer in detail in simple English. Do NOT give a two-line answer. "
-                + "Use this structure with headings and bullets:\n"
-                + "1. Simple meaning — what it is, in easy words.\n"
-                + "2. Step-by-step explanation — how it works, numbered steps.\n"
-                + "3. Example — a fresh real-life example, or a small code example with "
-                + "output if it is a coding doubt. Vary the example; avoid the most "
-                + "common textbook example when another good one exists.\n"
-                + "4. Exam tips — what examiners usually ask, common mistakes to avoid, "
-                + "and one line worth remembering.\n"
-                + "5. Quick practice — one small question the student can try now.\n"
-                + "Length: match the question — a concept doubt needs roughly 250-450 "
-                + "words; only a tiny fact question may be shorter, and even then add "
-                + "one example line. If the doubt connects to the student's subjects "
-                + "or pending tasks above, mention that connection in one line.";
+                + (lengthRule != null && previousAnswer != null && !previousAnswer.isBlank()
+                   ? "This is a follow-up about the previous answer. REWRITE that previous "
+                     + "answer in the requested size/format below — same topic, do not start "
+                     + "a new topic.\nPrevious question: "
+                     + (previousQuestion == null ? "" : previousQuestion.trim())
+                     + "\nPrevious answer:\n" + previousAnswer.trim() + "\n\n"
+                   : "")
+                + (lengthRule != null ? lengthRule
+                   : "")
+                + (lengthRule != null ? "" :
+                   "Answer in simple, attractive English that any person can understand. "
+                   + "First write ONE clear normal paragraph explaining the topic. "
+                   + "Then add 'Important points:' with 4-6 bullet points. "
+                   + "Add one small example if it helps. Keep best quality, no heavy theory. "
+                   + "If it connects to the student's subjects/tasks above, mention it in one line.");
         return chat(prompt)
                 .map(answer -> new Dtos.AiAskResponse(answer, true))
                 .orElseGet(() -> new Dtos.AiAskResponse(
@@ -126,6 +134,67 @@ public class AiService {
                         + "Please try again after some time.\n\n"
                         + "Until then, the Study Plan and Smart Suggestions below still work "
                         + "using your real tasks.", false));
+    }
+
+
+    /**
+     * Detect an explicit length/format instruction in the student's own
+     * words. When present it overrides the detailed default completely:
+     * short means short, "10 lines" means exactly 10 lines and nothing else.
+     */
+    static String lengthInstruction(String question) {
+        if (question == null) return null;
+        String q = " " + question.toLowerCase().replaceAll("[^a-z0-9 ]", " ") + " ";
+        java.util.Map<String, Integer> words = java.util.Map.ofEntries(
+                java.util.Map.entry("one", 1), java.util.Map.entry("two", 2),
+                java.util.Map.entry("three", 3), java.util.Map.entry("four", 4),
+                java.util.Map.entry("five", 5), java.util.Map.entry("six", 6),
+                java.util.Map.entry("seven", 7), java.util.Map.entry("eight", 8),
+                java.util.Map.entry("nine", 9), java.util.Map.entry("ten", 10),
+                java.util.Map.entry("fifteen", 15), java.util.Map.entry("twenty", 20));
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("\\b(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty)\\s+(lines?|points?|sentences?|words?)\\b")
+                .matcher(q);
+        if (m.find()) {
+            int n = m.group(1).matches("\\d+") ? Integer.parseInt(m.group(1)) : words.get(m.group(1));
+            String unit = m.group(2).replaceAll("s$", "");
+            if (unit.equals("word")) {
+                return "LENGTH RULE (highest priority): answer in about " + n
+                        + " words only. No headings, no introduction, no conclusion, "
+                        + "no extra sections. Stop when you reach the limit.";
+            }
+            return "LENGTH RULE (highest priority): output EXACTLY " + n + " " + unit
+                    + (n == 1 ? "" : "s") + " and NOTHING else. Count them before answering. "
+                    + "No introduction line, no conclusion line, no headings, no title, "
+                    + "no extra blank or summary line. Each " + unit + " on its own line"
+                    + (unit.equals("point") ? ", numbered 1 to " + n : "") + ".";
+        }
+        if (q.contains(" one line ") || q.contains(" single line ") || q.contains(" 1 line ")) {
+            return "LENGTH RULE (highest priority): answer in ONE single line only. "
+                    + "No headings, no bullets, no extra line before or after.";
+        }
+        if (q.contains(" points only ") || q.contains(" only points ")
+                || q.contains(" bullet points ") || q.contains(" in points ")) {
+            return "LENGTH RULE (highest priority): answer with bullet points ONLY. "
+                    + "No introduction paragraph, no conclusion, no headings.";
+        }
+        if (q.contains(" short ") || q.contains(" shortly ") || q.contains(" brief ")
+                || q.contains(" briefly ") || q.contains(" in short ") || q.contains(" summary ")
+                || q.contains(" summarise ") || q.contains(" summarize ")) {
+            return "LENGTH RULE (highest priority): answer SHORT — maximum 5-6 short "
+                    + "lines total. No headings, no sections, no example paragraph, "
+                    + "no practice question. Just the short answer.";
+        }
+        if (q.contains(" detailed ") || q.contains(" in detail ") || q.contains(" explain fully ")
+                || q.contains(" long answer ") || q.contains(" elaborate ")
+                || q.contains(" make big ") || q.contains(" make it big ") || q.contains(" bigger ")
+                || q.contains(" expand ") || q.contains(" more detail ") || q.contains(" explain more ")
+                || q.contains(" long ") || q.contains(" lengthy ")) {
+            return "LENGTH RULE (highest priority): answer BIG and in DETAIL — full "
+                    + "paragraphs, headings, important points, step-by-step explanation, "
+                    + "example and exam tips. Longer than a normal answer.";
+        }
+        return null;
     }
 
     /* ================= 2. Study plan ================= */

@@ -127,7 +127,9 @@ public final class Dtos {
 
     public record AiAskRequest(
             @NotBlank(message = "Please type your doubt first")
-            @Size(max = 1000, message = "Please keep your doubt under 1000 characters") String question) {
+            @Size(max = 1000, message = "Please keep your doubt under 1000 characters") String question,
+            @Size(max = 1000) String previousQuestion,
+            @Size(max = 8000) String previousAnswer) {
     }
 
     /** aiPowered=false means the rule-based fallback answered (no AI key configured). */

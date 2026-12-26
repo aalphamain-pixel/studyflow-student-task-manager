@@ -525,6 +525,9 @@ function showAiBadge(id, aiPowered) {
   badge.textContent = aiPowered ? ' AI powered' : 'Smart rules';
 }
 
+let lastAiQuestion = '';
+let lastAiAnswer = '';
+
 async function askAi() {
   const question = $('aiQuestion').value.trim();
   if (!question) {
@@ -535,12 +538,14 @@ async function askAi() {
   await withAiLoading($('aiAskBtn'), 'Thinking…', async () => {
     const data = await api('/api/ai/ask', {
       method: 'POST',
-      body: JSON.stringify({ question })
+      body: JSON.stringify({ question, previousQuestion: lastAiQuestion || null, previousAnswer: lastAiAnswer || null })
     });
     const box = $('aiAnswer');
     box.innerHTML = aiTextHtml(data.answer);
     box.hidden = false;
     showAiBadge('aiAskBadge', data.aiPowered);
+    lastAiQuestion = question;
+    lastAiAnswer = data.answer;
   });
 }
 
